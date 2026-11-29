@@ -27,7 +27,7 @@ import {
 } from '../../../models/almacen.model';
 
 // ============================================================================
-// DIALOG FORM: SALIDA / AJUSTE UEPS (LIFO)
+// DIALOG FORM: SALIDA / AJUSTE DE INVENTARIO
 // ============================================================================
 @Component({
   selector: 'app-almacen-movimiento-form',
@@ -88,7 +88,7 @@ import {
         } @else {
           <mat-form-field class="col">
             <mat-label>Costo Aplicado</mat-label>
-            <input matInput value="Automático por capas UEPS (LIFO)" disabled />
+            <input matInput value="Automático (último costo)" disabled />
           </mat-form-field>
         }
 
@@ -145,7 +145,7 @@ export class AlmacenMovimientoFormComponent {
       return;
     }
     this.botonGuardarDirectiva.deshabilitarFormBoton();
-    this.almacenService.registrarMovimientoUeps(this.movimiento).subscribe({
+    this.almacenService.registrarMovimiento(this.movimiento).subscribe({
       next: res => {
         if (res.correcto) {
           this.dialogRef.close(res);
@@ -163,7 +163,7 @@ export class AlmacenMovimientoFormComponent {
 }
 
 // ============================================================================
-// VISTA PRINCIPAL: KARDEX UEPS (LIFO)
+// VISTA PRINCIPAL: KARDEX DE INVENTARIO
 // ============================================================================
 @Component({
   selector: 'app-almacen-kardex',
@@ -212,7 +212,9 @@ export class AlmacenKardexComponent implements AfterViewInit {
     this.cargarDatos();
   }
 
-  ngAfterViewInit(): void {}
+  ngAfterViewInit(): void {
+    this.dataSource.paginator = this.paginator;
+  }
 
   cargarDatos(): void {
     forkJoin({

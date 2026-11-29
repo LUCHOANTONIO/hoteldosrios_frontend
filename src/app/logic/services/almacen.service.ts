@@ -12,8 +12,7 @@ import {
   EstadoPedidoType,
   InvCompraModel,
   InvConsolidadoResponse,
-  InvKardexRowModel,
-  InvKardexProductoResponse
+  InvKardexRowModel
 } from '../models/almacen.model';
 
 @Injectable({
@@ -89,10 +88,6 @@ export class AlmacenService {
     return this.http.get<InvPedidoModel[]>(`${this.URL_API}/pedidos`);
   }
 
-  obtenerPedido(id: number): Observable<InvPedidoModel> {
-    return this.http.get<InvPedidoModel>(`${this.URL_API}/pedidos/${id}`);
-  }
-
   crearPedido(data: InvPedidoModel): Observable<RespuestaRequest<any>> {
     return this.http.post<RespuestaRequest<any>>(`${this.URL_API}/pedidos`, data);
   }
@@ -130,10 +125,6 @@ export class AlmacenService {
     return this.http.get<InvCompraModel[]>(`${this.URL_API}/compras`);
   }
 
-  obtenerCompra(id: number): Observable<InvCompraModel> {
-    return this.http.get<InvCompraModel>(`${this.URL_API}/compras/${id}`);
-  }
-
   crearCompra(data: InvCompraModel): Observable<RespuestaRequest<any>> {
     return this.http.post<RespuestaRequest<any>>(`${this.URL_API}/compras`, data);
   }
@@ -146,7 +137,7 @@ export class AlmacenService {
     return this.http.delete<RespuestaRequest<any>>(`${this.URL_API}/compras/${id}`);
   }
 
-  // Inventario y Kardex UEPS
+  // Inventario y Kardex
   listarInventario(categoriaId?: number | null, soloAlertas: boolean = false): Observable<InvConsolidadoResponse> {
     let params = new HttpParams();
     if (categoriaId) {
@@ -162,11 +153,7 @@ export class AlmacenService {
     return this.http.get<InvKardexRowModel[]>(`${this.URL_API}/kardex`);
   }
 
-  obtenerKardexProducto(productoId: number): Observable<InvKardexProductoResponse> {
-    return this.http.get<InvKardexProductoResponse>(`${this.URL_API}/kardex/${productoId}`);
-  }
-
-  registrarMovimientoUeps(payload: {
+  registrarMovimiento(payload: {
     producto_id: number;
     tipo_movimiento: 'SALIDA_CONSUMO' | 'SALIDA_AJUSTE' | 'ENTRADA_AJUSTE';
     cantidad: number;

@@ -41,7 +41,7 @@ import { AlmacenCategoriaFormComponent } from '../productos/almacen-productos';
 export class AlmacenCategoriasComponent implements AfterViewInit {
   readonly dialog = inject(MatDialog);
   categorias: InvCategoriaModel[] = [];
-  categoria: InvCategoriaModel = { nombre: '', descripcion: '' };
+  categoria: InvCategoriaModel = { descripcion: '' };
   buttonEnabled = false;
 
   displayedColumns: string[] = ['actions', 'descripcion'];
@@ -56,7 +56,9 @@ export class AlmacenCategoriasComponent implements AfterViewInit {
     this.cargarDatos();
   }
 
-  ngAfterViewInit(): void {}
+  ngAfterViewInit(): void {
+    this.dataSource.paginator = this.paginator;
+  }
 
   cargarDatos(): void {
     this.almacenService.listarCategorias().subscribe({
@@ -74,7 +76,7 @@ export class AlmacenCategoriasComponent implements AfterViewInit {
   }
 
   mostrarFormularioNuevo(): void {
-    this.categoria = { nombre: '', descripcion: '' };
+    this.categoria = { descripcion: '' };
     const dialogRef = this.dialog.open(AlmacenCategoriaFormComponent, {
       data: { categoria: this.categoria },
       width: '98vw',

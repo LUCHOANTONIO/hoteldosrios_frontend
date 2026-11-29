@@ -237,7 +237,7 @@ export class AlmacenUnidadMedidaFormComponent {
               <mat-label>Categoría</mat-label>
               <mat-select [(ngModel)]="producto.categoria_id" name="categoria_id" required>
                 @for (x of categorias; track x.id) {
-                  <mat-option [value]="x.id">{{ x.descripcion || x.nombre }}</mat-option>
+                  <mat-option [value]="x.id">{{ x.descripcion }}</mat-option>
                 }
               </mat-select>
               <button
@@ -308,7 +308,7 @@ export class AlmacenProductoFormComponent {
 
   abrirModalNuevaCategoria(): void {
     const catDialogRef = this.dialog.open(AlmacenCategoriaFormComponent, {
-      data: { categoria: { nombre: '', descripcion: '' } },
+      data: { categoria: { descripcion: '' } },
       width: '98vw',
       maxWidth: '500px',
       disableClose: true
@@ -425,7 +425,9 @@ export class AlmacenProductosComponent implements AfterViewInit {
     this.cargarDatos();
   }
 
-  ngAfterViewInit(): void {}
+  ngAfterViewInit(): void {
+    this.dataSource.paginator = this.paginator;
+  }
 
   private nuevoProducto(): InvProductoModel {
     return {

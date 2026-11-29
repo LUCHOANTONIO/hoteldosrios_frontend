@@ -106,13 +106,20 @@ import { InvCompraModel, InvProductoModel } from '../../../models/almacen.model'
             </ng-container>
 
             <ng-container matColumnDef="stock_actual">
-              <th mat-header-cell *matHeaderCellDef>Stock</th>
-              <td mat-cell *matCellDef="let row">{{ row.stock_actual }}</td>
+              <th mat-header-cell *matHeaderCellDef class="text-end">Stock / Mín.</th>
+              <td mat-cell *matCellDef="let row" class="text-end">
+                <span [class.text-danger]="row.alerta_stock" [class.fw-bold]="row.alerta_stock">
+                  {{ row.stock_actual ?? 0 }} / {{ row.stock_minimo ?? 0 }}
+                </span>
+                @if (row.alerta_stock) {
+                  <span class="badge bg-danger ms-1">Reponer</span>
+                }
+              </td>
             </ng-container>
 
             <ng-container matColumnDef="costo_referencial">
-              <th mat-header-cell *matHeaderCellDef>Costo Ref.</th>
-              <td mat-cell *matCellDef="let row">{{ row.costo_referencial | number:'1.2-2' }}</td>
+              <th mat-header-cell *matHeaderCellDef class="text-end">Costo Ref.</th>
+              <td mat-cell *matCellDef="let row" class="text-end">{{ row.costo_referencial | number:'1.2-2' }}</td>
             </ng-container>
 
             <tr mat-header-row *matHeaderRowDef="displayedColumns" class="bg-dark text-white"></tr>
@@ -466,7 +473,9 @@ export class AlmacenComprasComponent implements AfterViewInit {
     this.cargarDatos();
   }
 
-  ngAfterViewInit(): void {}
+  ngAfterViewInit(): void {
+    this.dataSource.paginator = this.paginator;
+  }
 
   cargarDatos(): void {
     forkJoin({

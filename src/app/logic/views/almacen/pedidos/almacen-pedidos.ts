@@ -25,6 +25,7 @@ import { BotonGuardarDirective } from '../../../../base/shared/directives/boton-
 import { AlertService } from '../../../../base/services/local/alert.service';
 import { PdfViewerComponent } from '../../../shared/views/pdf-viewer/pdf-viewer';
 import { AlmacenService } from '../../../services/almacen.service';
+import { AlmacenSeleccionarProductoModalComponent } from '../compras/almacen-compras';
 import {
   EstadoPedidoType,
   InvDetallePedidoModel,
@@ -345,144 +346,6 @@ export class AlmacenProveedoresCatalogoModalComponent implements AfterViewInit {
 
   cerrar(): void {
     this.dialogRef.close(this.proveedores);
-  }
-}
-
-// ============================================================================
-// MODAL CATÁLOGO: SELECCIONAR PRODUCTO PARA PEDIDO (inv_producto)
-// ============================================================================
-@Component({
-  selector: 'app-almacen-pedido-producto-selector-modal',
-  standalone: true,
-  imports: [
-    CommonModule,
-    MatDialogModule,
-    MatTableModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatButtonModule,
-    MatIconModule,
-    MatPaginatorModule,
-    CdkDrag,
-    CdkDragHandle
-  ],
-  providers: [{ provide: MatPaginatorIntl, useClass: SpanishPaginatorIntl }],
-  template: `
-    <div>
-      <h1 mat-dialog-title cdkDrag cdkDragRootElement=".cdk-overlay-pane" cdkDragHandle class="text-bg-dark dialog-header">
-        <div class="d-flex align-items-center gap-2">
-          <mat-icon style="color: white;">inventory_2</mat-icon>
-          <span>CATÁLOGO DE PRODUCTOS DE ALMACÉN</span>
-        </div>
-        <button mat-icon-button mat-dialog-close type="button">
-          <mat-icon style="color: white;">close</mat-icon>
-        </button>
-      </h1>
-
-      <div class="px-3 py-2 bg-light border-bottom">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
-          <mat-label>Buscar producto por código, nombre o categoría...</mat-label>
-          <input matInput (keyup)="buscar(txtBusqueda.value)" #txtBusqueda />
-          <mat-icon matSuffix class="text-primary">search</mat-icon>
-        </mat-form-field>
-      </div>
-
-      <mat-dialog-content class="mat-typography p-0">
-        <div class="table-responsive">
-          <table mat-table [dataSource]="dataSource" class="w-100">
-            <ng-container matColumnDef="select">
-              <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 110px;">Acción</th>
-              <td mat-cell *matCellDef="let row" class="text-center">
-                <button
-                  mat-raised-button
-                  type="button"
-                  (click)="seleccionar(row)"
-                  [class.bg-success]="row.id === productoActualId"
-                  [class.bg-primary]="row.id !== productoActualId"
-                  class="text-white btn-sm"
-                >
-                  <mat-icon style="font-size: 16px; width: 16px; height: 16px;">
-                    {{ row.id === productoActualId ? 'check_circle' : 'check' }}
-                  </mat-icon>
-                  <span>{{ row.id === productoActualId ? 'Actual' : 'Elegir' }}</span>
-                </button>
-              </td>
-            </ng-container>
-
-            <ng-container matColumnDef="sku">
-              <th mat-header-cell *matHeaderCellDef>Código</th>
-              <td mat-cell *matCellDef="let row">{{ row.sku }}</td>
-            </ng-container>
-
-            <ng-container matColumnDef="nombre">
-              <th mat-header-cell *matHeaderCellDef>Producto</th>
-              <td mat-cell *matCellDef="let row" class="fw-semibold">{{ row.nombre }}</td>
-            </ng-container>
-
-            <ng-container matColumnDef="categoria_nombre">
-              <th mat-header-cell *matHeaderCellDef>Categoría</th>
-              <td mat-cell *matCellDef="let row">{{ row.categoria_nombre }}</td>
-            </ng-container>
-
-            <ng-container matColumnDef="unidad_medida">
-              <th mat-header-cell *matHeaderCellDef>Unidad</th>
-              <td mat-cell *matCellDef="let row">{{ row.unidad_medida }}</td>
-            </ng-container>
-
-            <ng-container matColumnDef="stock_actual">
-              <th mat-header-cell *matHeaderCellDef class="text-end">Stock / Mín.</th>
-              <td mat-cell *matCellDef="let row" class="text-end">
-                <span [class.text-danger]="row.alerta_stock" [class.fw-bold]="row.alerta_stock">
-                  {{ row.stock_actual ?? 0 }} / {{ row.stock_minimo ?? 0 }}
-                </span>
-                @if (row.alerta_stock) {
-                  <span class="badge bg-danger ms-1">Reponer</span>
-                }
-              </td>
-            </ng-container>
-
-            <ng-container matColumnDef="costo_referencial">
-              <th mat-header-cell *matHeaderCellDef class="text-end">Costo Ref.</th>
-              <td mat-cell *matCellDef="let row" class="text-end">{{ row.costo_referencial | number:'1.2-2' }}</td>
-            </ng-container>
-
-            <tr mat-header-row *matHeaderRowDef="displayedColumns" class="bg-dark text-white"></tr>
-            <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
-          </table>
-        </div>
-        <mat-paginator [pageSizeOptions]="[5, 10, 20]" [pageSize]="10" showFirstLastButtons class="bg-light"></mat-paginator>
-      </mat-dialog-content>
-
-      <mat-dialog-actions class="d-flex justify-content-end bg-light">
-        <button mat-raised-button mat-dialog-close type="button" class="bg-primary text-white">Cerrar</button>
-      </mat-dialog-actions>
-    </div>
-  `
-})
-export class AlmacenPedidoProductoSelectorModalComponent implements AfterViewInit {
-  displayedColumns: string[] = ['select', 'sku', 'nombre', 'categoria_nombre', 'unidad_medida', 'stock_actual', 'costo_referencial'];
-  dataSource: MatTableDataSource<InvProductoModel>;
-  productoActualId: number | null = null;
-  @ViewChild(MatPaginator) paginator!: MatPaginator;
-
-  constructor(
-    public dialogRef: MatDialogRef<AlmacenPedidoProductoSelectorModalComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: { productos: InvProductoModel[]; productoActualId?: number | null }
-  ) {
-    this.dataSource = new MatTableDataSource<InvProductoModel>(data.productos || []);
-    this.productoActualId = data.productoActualId || null;
-  }
-
-  ngAfterViewInit(): void {
-    this.dataSource.paginator = this.paginator;
-  }
-
-  buscar(filtro: string): void {
-    this.dataSource.filter = (filtro || '').trim().toLowerCase();
-  }
-
-  seleccionar(producto: InvProductoModel): void {
-    this.dialogRef.close(producto);
   }
 }
 
@@ -822,7 +685,7 @@ export class AlmacenPedidoFormComponent {
   }
 
   abrirSelectorProducto(): void {
-    const selRef = this.dialog.open(AlmacenPedidoProductoSelectorModalComponent, {
+    const selRef = this.dialog.open(AlmacenSeleccionarProductoModalComponent, {
       data: { productos: this.productos, productoActualId: this.nuevoProductoId || null },
       width: '98vw',
       maxWidth: '900px'
@@ -984,7 +847,7 @@ export class AlmacenPedidoFormComponent {
 }
 
 // ============================================================================
-// MODAL: RECEPCIONAR PEDIDO Y GENERAR COMPRA + ENTRADA A KARDEX UEPS
+// MODAL: RECEPCIONAR PEDIDO Y GENERAR COMPRA + ENTRADA A KARDEX
 // ============================================================================
 @Component({
   selector: 'app-almacen-recibir-pedido-modal',
@@ -1015,7 +878,7 @@ export class AlmacenPedidoFormComponent {
       <mat-dialog-content class="mat-typography px-3 pt-2">
         <div class="alert alert-info py-2 mb-2" style="font-size: 13px;">
           Al confirmar la recepción se generará automáticamente la <strong>Compra</strong> para
-          <strong>{{ pedido.proveedor_nombre }}</strong> y se ingresará el stock al <strong>Kardex UEPS</strong>.
+          <strong>{{ pedido.proveedor_nombre }}</strong> y se ingresará el stock al <strong>Kardex</strong>.
           Puede ajustar las cantidades realmente recibidas y los costos finales de factura.
         </div>
 
@@ -1406,7 +1269,7 @@ export class AlmacenPedidosComponent implements AfterViewInit {
         this.actualizarDataSource(data.pedidos);
         // Refrescar catálogo de productos para reflejar el nuevo stock tras la compra
         this.almacenService.listarProductos().subscribe(prods => (this.productos = prods || []));
-        this.alertService.show('Pedido recepcionado: Compra y Kardex UEPS actualizados', { duration: 4000, type: 'success' });
+        this.alertService.show('Pedido recepcionado: Compra y Kardex actualizados', { duration: 4000, type: 'success' });
       }
       this.cambiarfondoFila('');
     });

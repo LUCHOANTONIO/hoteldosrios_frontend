@@ -49,7 +49,9 @@ export class AlmacenInventarioComponent implements AfterViewInit {
     this.cargarDatos();
   }
 
-  ngAfterViewInit(): void {}
+  ngAfterViewInit(): void {
+    this.dataSource.paginator = this.paginator;
+  }
 
   cargarDatos(): void {
     this.almacenService.listarInventario(null, false).subscribe({

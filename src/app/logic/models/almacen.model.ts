@@ -5,8 +5,7 @@ export interface InvUnidadMedidaModel {
 
 export interface InvCategoriaModel {
   id?: number;
-  nombre: string;
-  descripcion?: string;
+  descripcion: string;
 }
 
 export interface InvProductoModel {
@@ -105,7 +104,6 @@ export interface InvConsolidadoItemModel {
   alerta_stock_minimo: boolean;
   ultimo_costo: number;
   valor_total: number;
-  capas_activas: number;
 }
 
 export interface InvConsolidadoResponse {
@@ -115,37 +113,6 @@ export interface InvConsolidadoResponse {
     valorizacion_total: number;
   };
   items: InvConsolidadoItemModel[];
-}
-
-export interface InvCapaUepsModel {
-  id: number;
-  producto_id: number;
-  origen_tipo: 'COMPRA' | 'AJUSTE';
-  compra_id?: number;
-  detalle_compra_id?: number;
-  fecha_ingreso: string;
-  cantidad_inicial: number;
-  cantidad_disponible: number;
-  costo_unitario: number;
-  estado: 'ACTIVA' | 'AGOTADA' | 'ANULADA';
-}
-
-export interface InvKardexItemModel {
-  id: number;
-  producto_id: number;
-  capa_ueps_id?: number;
-  fecha: string;
-  tipo_movimiento: string;
-  referencia_tipo: string;
-  referencia_id?: number;
-  referencia_doc: string;
-  cantidad_entrada: number;
-  cantidad_salida: number;
-  costo_unitario: number;
-  costo_total: number;
-  saldo_cantidad: number;
-  saldo_valorizado: number;
-  observacion?: string;
 }
 
 export interface InvKardexRowModel {
@@ -163,20 +130,4 @@ export interface InvKardexRowModel {
   valor_salida: number;
   saldo_valorizado: number;
   fecha?: string;
-}
-
-export interface InvKardexProductoResponse {
-  producto: {
-    id: number;
-    sku: string;
-    nombre: string;
-    categoria_nombre: string;
-    unidad_medida: string;
-    stock_minimo: number;
-    costo_referencial: number;
-    stock_actual: number;
-    valor_total: number;
-  };
-  capas_ueps: InvCapaUepsModel[];
-  kardex: InvKardexItemModel[];
 }
