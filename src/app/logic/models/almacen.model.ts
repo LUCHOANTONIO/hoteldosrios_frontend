@@ -24,6 +24,52 @@ export interface InvProductoModel {
   alerta_stock?: boolean;
 }
 
+export interface InvProveedorModel {
+  id?: number;
+  descripcion: string;
+  representante?: string;
+  telefono?: string;
+  email?: string;
+  direccion?: string;
+}
+
+export type EstadoPedidoType = 'PENDIENTE' | 'APROBADO' | 'RECIBIDO' | 'ANULADO';
+
+export interface InvDetallePedidoModel {
+  id?: number;
+  pedido_id?: number;
+  producto_id: number;
+  producto_sku?: string;
+  producto_nombre?: string;
+  unidad_medida?: string;
+  cantidad: number;
+  pu_referencial: number;
+  subtotal?: number;
+  detalle?: string;
+}
+
+export interface InvPedidoModel {
+  id?: number;
+  nro_pedido?: number;
+  nro_documento?: string;
+  proveedor_id: number;
+  proveedor_nombre?: string;
+  proveedor_telefono?: string;
+  proveedor_representante?: string;
+  proveedor_email?: string;
+  proveedor_direccion?: string;
+  agencia_id?: number;
+  fecha: string;
+  fecha_entrega?: string | null;
+  estado?: EstadoPedidoType;
+  detalle?: string;
+  total_estimado?: number;
+  total_items?: number;
+  compra_id?: number | null;
+  compra_nro_documento?: string | null;
+  detalles: InvDetallePedidoModel[];
+}
+
 export interface InvDetalleCompraModel {
   id?: number;
   compra_id?: number;

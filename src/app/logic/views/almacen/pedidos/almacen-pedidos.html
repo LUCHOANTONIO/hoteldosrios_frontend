@@ -1,0 +1,237 @@
+<mat-card class="my-1" appearance="outlined">
+  <mat-card-header class="bg-light my-1" style="padding: 8px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+    <div style="display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px;">
+      <mat-card-title class="text-bg-white pt-1 mb-0" style="font-size: 18px; font-weight: bold;">
+        PEDIDOS DE ALMACÉN
+      </mat-card-title>
+      <button
+        mat-stroked-button
+        type="button"
+        color="primary"
+        (click)="abrirCatalogoProveedores()"
+        matTooltip="Gestionar catálogo de proveedores"
+      >
+        <mat-icon>local_shipping</mat-icon>
+        Proveedores ({{ proveedores.length }})
+      </button>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-1">
+      <button type="button" class="filtro-chip" [class.activo]="filtroEstado === 'TODOS'" (click)="filtrarPorEstado('TODOS')">
+        Todos ({{ contarPorEstado('TODOS') }})
+      </button>
+      <button type="button" class="filtro-chip" [class.activo]="filtroEstado === 'PENDIENTE'" (click)="filtrarPorEstado('PENDIENTE')">
+        Pendientes ({{ contarPorEstado('PENDIENTE') }})
+      </button>
+      <button type="button" class="filtro-chip" [class.activo]="filtroEstado === 'APROBADO'" (click)="filtrarPorEstado('APROBADO')">
+        Aprobados ({{ contarPorEstado('APROBADO') }})
+      </button>
+      <button type="button" class="filtro-chip" [class.activo]="filtroEstado === 'RECIBIDO'" (click)="filtrarPorEstado('RECIBIDO')">
+        Recibidos ({{ contarPorEstado('RECIBIDO') }})
+      </button>
+      <button type="button" class="filtro-chip" [class.activo]="filtroEstado === 'ANULADO'" (click)="filtrarPorEstado('ANULADO')">
+        Anulados ({{ contarPorEstado('ANULADO') }})
+      </button>
+    </div>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-left: auto; min-width: 230px;">
+      <mat-label class="text-bg-light" style="font-size: 14px;">Buscar pedido o proveedor</mat-label>
+      <input
+        matInput
+        type="search"
+        class="text-bg-light"
+        (keyup)="busqueda(txtBusqueda.value)"
+        (keydown.enter)="busqueda(txtBusqueda.value)"
+        #txtBusqueda
+      />
+      <button mat-icon-button matSuffix class="text-info" (click)="busqueda(txtBusqueda.value)" style="padding: 0;">
+        <mat-icon>search</mat-icon>
+      </button>
+    </mat-form-field>
+  </mat-card-header>
+
+  <mat-card-content class="bg-white p-0">
+    <div class="mat-elevation-z8">
+      <div class="table-responsive">
+        <table mat-table [dataSource]="dataSource">
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef style="text-align: left; vertical-align: middle; min-width: 210px;">
+              <div style="display: flex; align-items: center;">
+                <button
+                  mat-icon-button
+                  (click)="mostrarFormularioNuevo()"
+                  [class.bg-success]="buttonEnabled"
+                  [class.text-black]="buttonEnabled"
+                  [disabled]="!buttonEnabled"
+                  matTooltip="Nueva Orden de Pedido"
+                >
+                  <mat-icon>add</mat-icon>
+                </button>
+                <span style="margin-left: 8px;">Acciones</span>
+              </div>
+            </th>
+
+            <td mat-cell *matCellDef="let x">
+              <button
+                mat-icon-button
+                (click)="verDocumentoPdf(x)"
+                class="text-danger"
+                matTooltip="Ver Orden de Pedido (PDF)"
+              >
+                <mat-icon>picture_as_pdf</mat-icon>
+              </button>
+
+              <button
+                mat-icon-button
+                (click)="descargarDocumentoPdf(x)"
+                class="text-secondary"
+                matTooltip="Descargar PDF"
+              >
+                <mat-icon>download</mat-icon>
+              </button>
+
+              @if (x.estado === 'PENDIENTE' || x.estado === 'APROBADO') {
+                <button
+                  mat-icon-button
+                  (click)="mostrarEditar(x)"
+                  class="text-primary"
+                  matTooltip="Editar Pedido"
+                >
+                  <mat-icon>edit</mat-icon>
+                </button>
+              }
+
+              @if (x.estado === 'PENDIENTE') {
+                <button
+                  mat-icon-button
+                  (click)="aprobarPedido(x)"
+                  class="text-info"
+                  matTooltip="Aprobar Orden de Pedido"
+                >
+                  <mat-icon>task_alt</mat-icon>
+                </button>
+              }
+
+              @if (x.estado === 'PENDIENTE' || x.estado === 'APROBADO') {
+                <button
+                  mat-icon-button
+                  (click)="abrirModalRecibirPedido(x)"
+                  class="text-success"
+                  matTooltip="Recibir Mercadería (Generar Compra e Ingreso a Kardex)"
+                >
+                  <mat-icon>inventory</mat-icon>
+                </button>
+              }
+
+              @if (x.estado !== 'RECIBIDO' && x.estado !== 'ANULADO') {
+                <button
+                  mat-icon-button
+                  (click)="anularPedido(x)"
+                  class="text-warning"
+                  matTooltip="Anular Pedido"
+                >
+                  <mat-icon>block</mat-icon>
+                </button>
+              }
+
+              @if (x.estado !== 'RECIBIDO') {
+                <button
+                  mat-icon-button
+                  (click)="mostrarConfirmarEliminar('0ms', '0ms', x)"
+                  class="text-danger"
+                  matTooltip="Eliminar Pedido"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
+            </td>
+          </ng-container>
+
+          <tr *matNoDataRow>
+            <td [attr.colspan]="displayedColumns.length" class="text-center py-4" style="font-size: 16px;">
+              No hay órdenes de pedido registradas para el filtro actual
+            </td>
+          </tr>
+
+          <ng-container matColumnDef="nro_documento">
+            <th mat-header-cell *matHeaderCellDef>Nro. Pedido</th>
+            <td mat-cell *matCellDef="let x">
+              <div class="fw-bold">{{ x.nro_documento }}</div>
+              @if (x.compra_nro_documento) {
+                <small class="text-success fw-semibold">Compra: {{ x.compra_nro_documento }}</small>
+              }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="proveedor_nombre">
+            <th mat-header-cell *matHeaderCellDef>Proveedor</th>
+            <td mat-cell *matCellDef="let x">
+              <div class="fw-semibold">{{ x.proveedor_nombre }}</div>
+              @if (x.proveedor_telefono || x.proveedor_representante) {
+                <small class="text-muted">
+                  {{ x.proveedor_representante ? x.proveedor_representante : '' }}
+                  {{ x.proveedor_representante && x.proveedor_telefono ? ' · ' : '' }}
+                  {{ x.proveedor_telefono ? x.proveedor_telefono : '' }}
+                </small>
+              }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="fecha">
+            <th mat-header-cell *matHeaderCellDef>Emisión</th>
+            <td mat-cell *matCellDef="let x">{{ x.fecha | date:'dd/MM/yyyy' }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="fecha_entrega">
+            <th mat-header-cell *matHeaderCellDef>Entrega Est.</th>
+            <td mat-cell *matCellDef="let x">
+              {{ x.fecha_entrega ? (x.fecha_entrega | date:'dd/MM/yyyy') : 'Por coordinar' }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="total_items">
+            <th mat-header-cell *matHeaderCellDef class="text-center">Ítems</th>
+            <td mat-cell *matCellDef="let x" class="text-center">
+              <span class="badge bg-secondary">{{ x.total_items || x.detalles?.length || 0 }}</span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="total_estimado">
+            <th mat-header-cell *matHeaderCellDef class="text-end">Total Est. (Bs.)</th>
+            <td mat-cell *matCellDef="let x" class="text-end fw-bold">
+              {{ x.total_estimado | number:'1.2-2' }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="estado">
+            <th mat-header-cell *matHeaderCellDef class="text-center">Estado</th>
+            <td mat-cell *matCellDef="let x" class="text-center">
+              <span
+                class="estado-badge"
+                [ngClass]="{
+                  'estado-pendiente': x.estado === 'PENDIENTE',
+                  'estado-aprobado': x.estado === 'APROBADO',
+                  'estado-recibido': x.estado === 'RECIBIDO',
+                  'estado-anulado': x.estado === 'ANULADO'
+                }"
+              >
+                {{ x.estado }}
+              </span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="detalle">
+            <th mat-header-cell *matHeaderCellDef>Observación</th>
+            <td mat-cell *matCellDef="let x">{{ x.detalle || '-' }}</td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns" class="bg-dark text-white"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns;" id="fila{{row.id}}"></tr>
+        </table>
+      </div>
+
+      <mat-divider></mat-divider>
+      <mat-paginator [pageSizeOptions]="[5, 10, 20]" [pageSize]="20" showFirstLastButtons class="bg-light"></mat-paginator>
+    </div>
+  </mat-card-content>
+</mat-card>

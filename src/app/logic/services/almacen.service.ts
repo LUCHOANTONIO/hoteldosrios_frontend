@@ -7,6 +7,9 @@ import {
   InvCategoriaModel,
   InvUnidadMedidaModel,
   InvProductoModel,
+  InvProveedorModel,
+  InvPedidoModel,
+  EstadoPedidoType,
   InvCompraModel,
   InvConsolidadoResponse,
   InvKardexRowModel,
@@ -62,6 +65,64 @@ export class AlmacenService {
 
   eliminarProducto(id: number): Observable<RespuestaRequest<any>> {
     return this.http.delete<RespuestaRequest<any>>(`${this.URL_API}/productos/${id}`);
+  }
+
+  // Proveedores
+  listarProveedores(): Observable<InvProveedorModel[]> {
+    return this.http.get<InvProveedorModel[]>(`${this.URL_API}/proveedores`);
+  }
+
+  crearProveedor(data: Partial<InvProveedorModel>): Observable<RespuestaRequest<any>> {
+    return this.http.post<RespuestaRequest<any>>(`${this.URL_API}/proveedores`, data);
+  }
+
+  actualizarProveedor(id: number, data: Partial<InvProveedorModel>): Observable<RespuestaRequest<any>> {
+    return this.http.put<RespuestaRequest<any>>(`${this.URL_API}/proveedores/${id}`, data);
+  }
+
+  eliminarProveedor(id: number): Observable<RespuestaRequest<any>> {
+    return this.http.delete<RespuestaRequest<any>>(`${this.URL_API}/proveedores/${id}`);
+  }
+
+  // Pedidos / Órdenes de Pedido
+  listarPedidos(): Observable<InvPedidoModel[]> {
+    return this.http.get<InvPedidoModel[]>(`${this.URL_API}/pedidos`);
+  }
+
+  obtenerPedido(id: number): Observable<InvPedidoModel> {
+    return this.http.get<InvPedidoModel>(`${this.URL_API}/pedidos/${id}`);
+  }
+
+  crearPedido(data: InvPedidoModel): Observable<RespuestaRequest<any>> {
+    return this.http.post<RespuestaRequest<any>>(`${this.URL_API}/pedidos`, data);
+  }
+
+  actualizarPedido(id: number, data: InvPedidoModel): Observable<RespuestaRequest<any>> {
+    return this.http.put<RespuestaRequest<any>>(`${this.URL_API}/pedidos/${id}`, data);
+  }
+
+  cambiarEstadoPedido(id: number, estado: EstadoPedidoType, motivo?: string): Observable<RespuestaRequest<any>> {
+    return this.http.post<RespuestaRequest<any>>(`${this.URL_API}/pedidos/${id}/estado`, { estado, motivo });
+  }
+
+  recibirPedido(
+    id: number,
+    payload: {
+      fecha?: string;
+      nro_documento?: string;
+      observacion?: string;
+      detalles?: { producto_id: number; cantidad: number; costo_unitario: number }[];
+    }
+  ): Observable<RespuestaRequest<any>> {
+    return this.http.post<RespuestaRequest<any>>(`${this.URL_API}/pedidos/${id}/recibir`, payload);
+  }
+
+  eliminarPedido(id: number): Observable<RespuestaRequest<any>> {
+    return this.http.delete<RespuestaRequest<any>>(`${this.URL_API}/pedidos/${id}`);
+  }
+
+  obtenerVoucherPedido(id: number): Observable<string> {
+    return this.http.get<string>(`${this.URL_API}/pedidos/${id}/voucher`);
   }
 
   // Compras

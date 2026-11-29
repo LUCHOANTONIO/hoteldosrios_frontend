@@ -34,6 +34,7 @@ import { ReporteAlimentoComponent } from './views/reporte/alimento/alimento';
 import { ReporteReservaExternaComponent } from './views/reporte/reserva_externa/reserva_externa';
 import { AlmacenProductosComponent } from './views/almacen/productos/almacen-productos';
 import { AlmacenCategoriasComponent } from './views/almacen/categorias/almacen-categorias';
+import { AlmacenPedidosComponent } from './views/almacen/pedidos/almacen-pedidos';
 import { AlmacenComprasComponent } from './views/almacen/compras/almacen-compras';
 import { AlmacenInventarioComponent } from './views/almacen/inventario/almacen-inventario';
 import { AlmacenKardexComponent } from './views/almacen/kardex/almacen-kardex';
@@ -73,6 +74,7 @@ export const LOGIC_ROUTES: Routes = [
     { path: 'reserva_externa', component: ReservaExternaComponent, canActivate: [authGuard] },
     { path: 'almacen/productos', component: AlmacenProductosComponent, canActivate: [authGuard] },
     { path: 'almacen/categorias', component: AlmacenCategoriasComponent, canActivate: [authGuard] },
+    { path: 'almacen/pedidos', component: AlmacenPedidosComponent, canActivate: [authGuard] },
     { path: 'almacen/compras', component: AlmacenComprasComponent, canActivate: [authGuard] },
     { path: 'almacen/inventario', component: AlmacenInventarioComponent, canActivate: [authGuard] },
     { path: 'almacen/kardex', component: AlmacenKardexComponent, canActivate: [authGuard] }
