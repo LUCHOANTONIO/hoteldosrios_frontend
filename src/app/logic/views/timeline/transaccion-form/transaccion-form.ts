@@ -36,7 +36,8 @@ import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatPaginator } from '@angular/material/paginator';
 
 //VARIOS
-import { Component, ViewChild, Input, OnInit, inject, effect } from '@angular/core';
+import { Component, ViewChild, Input, OnInit, AfterViewInit, inject, effect, ElementRef } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import { forkJoin } from 'rxjs';
 import { NgForm, FormsModule } from '@angular/forms';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
@@ -63,6 +64,7 @@ import moment from 'moment';
     PreventEnterSubmitDirective,
     BotonGuardarDirective,
     //Otros
+    DecimalPipe,
     FormsModule,
     MatDialogModule,
     MatPaginatorModule,
@@ -71,11 +73,13 @@ import moment from 'moment';
   templateUrl: './transaccion-form.html',
   styleUrl: './transaccion-form.scss'
 })
-export class TransaccionFormComponent implements OnInit {
+export class TransaccionFormComponent implements OnInit, AfterViewInit {
   @Input() reserva!: ReservaModel;
   @Input() productos: ProductoModel[] = [];
   @Input() items!: any;
   @ViewChild(BotonGuardarDirective) botonGuardarDirectiva!: BotonGuardarDirective;
+  @ViewChild('transaccionForm') transaccionForm!: NgForm;
+  @ViewChild('txtCantidad') txtCantidad!: ElementRef<HTMLInputElement>;
   transacciones: TransaccionModel[] = [];
   transaccion: TransaccionModel = new TransaccionModel();
   categorias: CategoriaModel[] = [];
@@ -87,8 +91,8 @@ export class TransaccionFormComponent implements OnInit {
 
   //Transaccion
   displayedColumnsTransaccion: string[] = ['actions', 'fecha', 'descripcion', 'cantidad', 'precio_unitario', 'total'];
-  dataSourceTransaccion: MatTableDataSource<TransaccionModel>;
-  @ViewChild(MatPaginator) paginator: MatPaginator;
+  dataSourceTransaccion: MatTableDataSource<TransaccionModel> = new MatTableDataSource<TransaccionModel>([]);
+  @ViewChild(MatPaginator) paginator!: MatPaginator;
 
   constructor(
     private comunicacionService: ComunicacionService,
@@ -163,6 +167,14 @@ export class TransaccionFormComponent implements OnInit {
     }
   }
 
+  ngAfterViewInit() {
+    this.dataSourceTransaccion.paginator = this.paginator;
+  }
+
+  get totalConsumos(): number {
+    return this.transacciones.reduce((acc, item) => acc + (Number(item.total) || 0), 0);
+  }
+
   onSelectionChange(event: any): void {
     const selectedId = event.value;
     const selectedProducto = this.productos.find(h => h.id === selectedId);
@@ -170,6 +182,10 @@ export class TransaccionFormComponent implements OnInit {
       this.transaccion.cantidad = 1; //Cantidad por defecto
       this.transaccion.precio_unitario = selectedProducto.precio;
       this.transaccion.total = selectedProducto.precio;
+      setTimeout(() => {
+        this.txtCantidad?.nativeElement?.focus();
+        this.txtCantidad?.nativeElement?.select();
+      });
     }
   }
 
@@ -181,10 +197,16 @@ export class TransaccionFormComponent implements OnInit {
       next: (res) => {
         this.categorias = res.categorias;
         this.transacciones = res.transacciones;
-        this.dataSourceTransaccion = new MatTableDataSource<TransaccionModel>(this.transacciones);
-        this.dataSourceTransaccion.paginator = this.paginator;
+        this.actualizarTabla(this.transacciones);
       }
     });
+  }
+
+  private actualizarTabla(transacciones: TransaccionModel[]) {
+    this.dataSourceTransaccion.data = transacciones;
+    if (this.paginator) {
+      this.dataSourceTransaccion.paginator = this.paginator;
+    }
   }
 
   //Begin: Operaciones con transaccion
@@ -196,8 +218,10 @@ export class TransaccionFormComponent implements OnInit {
           const data = JSON.parse(res.dato);
           this.transacciones = data.transacciones as TransaccionModel[];
           this.balance.set(data.balance);
-          this.dataSourceTransaccion = new MatTableDataSource<TransaccionModel>(this.transacciones);
+          this.actualizarTabla(this.transacciones);
+          this.transaccionForm?.resetForm();
           this.transaccion = new TransaccionModel();
+          this.productos_filtrados = [];
 
           const fechaIni = moment(this.reserva.fecha_ini).startOf('day').hour(14).minute(0).second(0);
           const fechaFin = moment(this.reserva.fecha_fin).startOf('day').hour(11).minute(0).second(0);
@@ -241,7 +265,7 @@ export class TransaccionFormComponent implements OnInit {
               const data = JSON.parse(res.dato);
               this.transacciones = data.transacciones as TransaccionModel[];
               this.balance.set(data.balance); //Establecer valor por medio de signal
-              this.dataSourceTransaccion = new MatTableDataSource<TransaccionModel>(this.transacciones);
+              this.actualizarTabla(this.transacciones);
 
               const fechaIni = moment(this.reserva.fecha_ini).startOf('day').hour(14).minute(0).second(0);
               const fechaFin = moment(this.reserva.fecha_fin).startOf('day').hour(11).minute(0).second(0);

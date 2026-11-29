@@ -1,118 +1,134 @@
-<form autocomplete="off" #transaccionForm="ngForm" appPreventEnterSubmit AnimarPerderFocoDirective>                        
-    <div id="data_transaccion" class="container">
-        <mat-dialog-content class="mat-typography"> 
-            <div class="row g-2 align-items-start">  
+<form autocomplete="off" #transaccionForm="ngForm" appPreventEnterSubmit AnimarPerderFocoDirective>
+    <div id="data_transaccion" class="container pt-2">
+        <div class="form-section-card">
+            <div class="section-header">
+                <mat-icon class="section-icon">shopping_cart</mat-icon>
+                <span class="section-title">Registrar Consumo</span>
+            </div>
+
+            <div class="row g-2 align-items-start">
                 <app-select-search class="col-12 col-md-6"
                     #cboPaisProcedencia
                     (keyupEnter)="cboProducto.focus()"
-                    label="Categoria"      
-                    [(ngModel)]="transaccion.categoria_id" 
-                    [dataSource]="categorias" 
+                    label="Categoria"
+                    [(ngModel)]="transaccion.categoria_id"
+                    [dataSource]="categorias"
                     (selectionChange)="filtrarProductos()"
                     text="descripcion"
                     value="id"
                     name="categoria_id"
                     showCleanButton="false"
                     required
-                    [searchFields]="['descripcion']"            
-                    >                       
-                </app-select-search>                               
+                    [searchFields]="['descripcion']">
+                </app-select-search>
 
                 <app-select-search class="col-12 col-md-6"
                     #cboProducto
                     (keyupEnter)="txtCantidad.focus()"
-                    label="Productos"      
-                    [(ngModel)]="transaccion.producto_id" 
-                    [dataSource]="productos_filtrados" 
-                    (selectionChange)="{}"
+                    label="Productos"
+                    [(ngModel)]="transaccion.producto_id"
+                    [dataSource]="productos_filtrados"
+                    (selectionChange)="onSelectionChange($event)"
                     text="descripcion"
                     value="id"
                     name="producto_id"
                     showCleanButton="false"
                     required
-                    [searchFields]="['descripcion']"            
-                    (selectionChange)="onSelectionChange($event)">                       
-                </app-select-search>             
-                
-        
-                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-12 col-md-6">
-                    <mat-label>Cantidad</mat-label>
-                    <input matInput type="number" min="1" step="1" placeholder="" [(ngModel)]="transaccion.cantidad" name="cantidad" #txtCantidad (ngModelChange)="calcularTotal()" required>
-                </mat-form-field>
-        
-                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-12 col-md-6">
-                    <mat-label>Precio Unidad</mat-label>
-                    <input matInput type="number" min="0.01" step="any" placeholder="" [(ngModel)]="transaccion.precio_unitario" name="precio_unitario" #txtMonto (input)="calcularTotal()" required>
-                </mat-form-field> 
+                    [searchFields]="['descripcion']">
+                </app-select-search>
 
                 <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-12 col-md-6">
-                    <mat-label>Total</mat-label>
-                    <input matInput type="number" placeholder="" [(ngModel)]="transaccion.total" name="total" #txtTotal readonly required>
+                    <mat-label>Cantidad</mat-label>
+                    <input matInput type="number" min="1" step="1" placeholder="" [(ngModel)]="transaccion.cantidad"
+                        name="cantidad" #txtCantidad (ngModelChange)="calcularTotal()"
+                        (keydown.enter)="submitTransaccion(transaccionForm)" required>
                 </mat-form-field>
-                
+
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-12 col-md-6">
+                    <mat-label>Precio Unidad</mat-label>
+                    <input matInput type="number" min="0.01" step="any" placeholder="" [(ngModel)]="transaccion.precio_unitario"
+                        name="precio_unitario" #txtMonto (input)="calcularTotal()"
+                        (keydown.enter)="submitTransaccion(transaccionForm)" required>
+                </mat-form-field>
+
+                <div class="col-12 col-md-6">
+                    <div class="subtotal-box">
+                        <span class="subtotal-label">Subtotal</span>
+                        <span class="subtotal-value">Bs. {{ (transaccion.total || 0) | number:'1.2-2' }}</span>
+                    </div>
+                </div>
+
                 <div class="col-12 col-md-6 btn-procesar-wrapper">
-                    <button mat-raised-button type="button" #btnGuardarHuesped class="bg-success text-black rounded-button w-100" (click)="submitTransaccion(transaccionForm)" appBotonGuardar [form]="transaccionForm">
-                        <mat-icon class="d-none"><mat-spinner diameter="18"></mat-spinner></mat-icon>Procesar
+                    <button mat-raised-button type="button" #btnGuardarHuesped class="bg-success text-black rounded-button w-100"
+                        (click)="submitTransaccion(transaccionForm)" appBotonGuardar [form]="transaccionForm">
+                        <mat-icon class="d-none"><mat-spinner diameter="18"></mat-spinner></mat-icon>
+                        <mat-icon>add</mat-icon>Agregar
                     </button>
                 </div>
-            </div>                                               
-        </mat-dialog-content>
-                                
+            </div>
+        </div>
     </div>
-    
+
     <div class="container">
         <div class="row">
             <div class="col-12">
-              <div class="table-responsive"> 
-                <table mat-table [dataSource]="dataSourceTransaccion" class="mat-elevation-z8 w-100">
-                    <ng-container matColumnDef="actions">
-                        <th mat-header-cell *matHeaderCellDef> Acciones </th>
-                        <td mat-cell *matCellDef="let transaccionData">                       
-                           <button mat-icon-button [hidden]="!mostrar_btn_destroy" class="text-danger" (click)="eliminarTransaccion('0ms', '0ms',transaccionData)"><mat-icon>delete</mat-icon></button>
-                        </td>
-                    </ng-container>
+                <div class="table-responsive table-consumos-container">
+                    <table mat-table [dataSource]="dataSourceTransaccion" class="w-100">
+                        <ng-container matColumnDef="actions">
+                            <th mat-header-cell *matHeaderCellDef>Acciones</th>
+                            <td mat-cell *matCellDef="let transaccionData">
+                                <button mat-icon-button [hidden]="!mostrar_btn_destroy" class="text-danger"
+                                    (click)="eliminarTransaccion('0ms', '0ms', transaccionData)">
+                                    <mat-icon>delete</mat-icon>
+                                </button>
+                            </td>
+                            <td mat-footer-cell *matFooterCellDef></td>
+                        </ng-container>
 
-                    <ng-container matColumnDef="id">
-                        <th mat-header-cell *matHeaderCellDef>Id</th>
-                        <td mat-cell *matCellDef="let transaccionData"> {{ transaccionData.id}} </td>
-                    </ng-container>
+                        <ng-container matColumnDef="fecha">
+                            <th mat-header-cell *matHeaderCellDef>Fecha</th>
+                            <td mat-cell *matCellDef="let transaccionData">{{ transaccionData.fecha }}</td>
+                            <td mat-footer-cell *matFooterCellDef></td>
+                        </ng-container>
 
-                    <ng-container matColumnDef="fecha">
-                        <th mat-header-cell *matHeaderCellDef>Fecha</th>
-                        <td mat-cell *matCellDef="let transaccionData"> {{ transaccionData.fecha}} </td>
-                    </ng-container>
-            
-                    <ng-container matColumnDef="descripcion">
-                        <th mat-header-cell *matHeaderCellDef>Descripcion</th>
-                        <td mat-cell *matCellDef="let transaccionData"> {{ transaccionData.descripcion}} </td>
-                    </ng-container>
-            
-                    <ng-container matColumnDef="cantidad">
-                        <th mat-header-cell *matHeaderCellDef>Cant</th>
-                        <td mat-cell *matCellDef="let transaccionData"> {{ transaccionData.cantidad}} </td>
-                    </ng-container>
-            
-                    <ng-container matColumnDef="precio_unitario">
-                        <th mat-header-cell *matHeaderCellDef>P/u</th>
-                        <td mat-cell *matCellDef="let transaccionData"> {{ transaccionData.precio_unitario}} </td>
-                    </ng-container>
-                    
-                    <ng-container matColumnDef="total">
-                        <th mat-header-cell *matHeaderCellDef>Total</th>
-                        <td mat-cell *matCellDef="let transaccionData"> {{ transaccionData.total}} </td>
-                    </ng-container>
-            
-                    <tr mat-header-row *matHeaderRowDef="displayedColumnsTransaccion" class="bg-light"></tr>
-                    <tr mat-row *matRowDef="let row; columns: displayedColumnsTransaccion;"></tr>
-                </table>             
+                        <ng-container matColumnDef="descripcion">
+                            <th mat-header-cell *matHeaderCellDef>Descripción</th>
+                            <td mat-cell *matCellDef="let transaccionData" class="fw-medium">
+                                {{ transaccionData.descripcion }}
+                                <small class="d-block d-sm-none text-muted fw-normal">{{ transaccionData.fecha }}</small>
+                            </td>
+                            <td mat-footer-cell *matFooterCellDef class="fw-bold text-nowrap">TOTAL</td>
+                        </ng-container>
+
+                        <ng-container matColumnDef="cantidad">
+                            <th mat-header-cell *matHeaderCellDef class="text-end">Cant</th>
+                            <td mat-cell *matCellDef="let transaccionData" class="text-end">{{ transaccionData.cantidad }}</td>
+                            <td mat-footer-cell *matFooterCellDef></td>
+                        </ng-container>
+
+                        <ng-container matColumnDef="precio_unitario">
+                            <th mat-header-cell *matHeaderCellDef class="text-end">P/u</th>
+                            <td mat-cell *matCellDef="let transaccionData" class="text-end text-nowrap">Bs. {{ transaccionData.precio_unitario | number:'1.2-2' }}</td>
+                            <td mat-footer-cell *matFooterCellDef></td>
+                        </ng-container>
+
+                        <ng-container matColumnDef="total">
+                            <th mat-header-cell *matHeaderCellDef class="text-end">Total</th>
+                            <td mat-cell *matCellDef="let transaccionData" class="text-end text-nowrap fw-semibold">Bs. {{ transaccionData.total | number:'1.2-2' }}</td>
+                            <td mat-footer-cell *matFooterCellDef class="text-end text-nowrap fw-bold text-success">Bs. {{ totalConsumos | number:'1.2-2' }}</td>
+                        </ng-container>
+
+                        <tr mat-header-row *matHeaderRowDef="displayedColumnsTransaccion" class="bg-light"></tr>
+                        <tr mat-row *matRowDef="let row; columns: displayedColumnsTransaccion;"></tr>
+                        <tr mat-footer-row *matFooterRowDef="displayedColumnsTransaccion" class="footer-total-row" [hidden]="transacciones.length === 0"></tr>
+                    </table>
+                </div>
+
+                <mat-paginator [hidden]="transacciones.length <= 10" [pageSizeOptions]="[10, 20, 50]" [pageSize]="10"
+                    showFirstLastButtons class="bg-light"></mat-paginator>
             </div>
-        
-            <mat-divider></mat-divider>
-            <mat-paginator [pageSizeOptions]="[5, 10, 20]" [pageSize]="20" showFirstLastButtons class="bg-light"></mat-paginator>
-          </div>
         </div>
     </div>
-                                  
 </form>
 
 
