@@ -186,9 +186,6 @@ export class AlmacenProveedorFormComponent {
       </h1>
 
       <div class="px-3 py-2 bg-light border-bottom d-flex flex-wrap gap-2 align-items-center">
-        <button mat-raised-button type="button" class="bg-success text-black" (click)="nuevoProveedor()">
-          <mat-icon>add</mat-icon> Nuevo Proveedor
-        </button>
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ms-auto" style="min-width: 260px;">
           <mat-label>Buscar proveedor...</mat-label>
           <input matInput (keyup)="buscar(txtProv.value)" #txtProv />
@@ -200,7 +197,20 @@ export class AlmacenProveedorFormComponent {
         <div class="table-responsive">
           <table mat-table [dataSource]="dataSource" class="w-100">
             <ng-container matColumnDef="actions">
-              <th mat-header-cell *matHeaderCellDef style="width: 110px;">Acciones</th>
+              <th mat-header-cell *matHeaderCellDef style="text-align: left; vertical-align: middle; min-width: 120px;">
+                <div style="display: flex; align-items: center;">
+                  <button
+                    mat-icon-button
+                    type="button"
+                    (click)="nuevoProveedor()"
+                    class="bg-success text-black"
+                    matTooltip="Nuevo Proveedor"
+                  >
+                    <mat-icon>add</mat-icon>
+                  </button>
+                  <span style="margin-left: 8px;">Acciones</span>
+                </div>
+              </th>
               <td mat-cell *matCellDef="let p">
                 <button mat-icon-button type="button" class="text-primary" matTooltip="Editar" (click)="editarProveedor(p)">
                   <mat-icon>edit</mat-icon>
