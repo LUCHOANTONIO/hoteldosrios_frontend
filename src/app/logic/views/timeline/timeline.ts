@@ -1084,6 +1084,10 @@ export class TimelineComponent implements AfterViewInit {
     this.router.navigate(['/reporte_alimentos']);
   }
 
+  irTransporte() {
+    this.router.navigate(['/reporte_transporte']);
+  }
+
   onBuscarReserva() {
     const term = this.terminoBusqueda.trim().toLowerCase();
     if (!term) {

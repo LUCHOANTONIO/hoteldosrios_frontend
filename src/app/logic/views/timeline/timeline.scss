@@ -501,6 +501,27 @@
         }
       }
     }
+
+    &.btn-transporte {
+      background: #f0f9ff;
+      border-color: #bae6fd;
+      color: #0369a1;
+      font-weight: 600;
+
+      mat-icon {
+        color: #0284c7;
+      }
+
+      &:hover {
+        background: #0284c7;
+        border-color: #0369a1;
+        color: #ffffff;
+
+        mat-icon {
+          color: #ffffff;
+        }
+      }
+    }
   }
 }
 

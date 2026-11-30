@@ -1,0 +1,194 @@
+<mat-card class="my-1 report-card" appearance="outlined">
+
+  <!-- CABECERA PRINCIPAL UNIFORME -->
+  <mat-card-header class="bg-light d-flex justify-content-between align-items-center flex-wrap pt-2 pb-2 px-3">
+    <div class="d-flex align-items-center gap-2 my-1">
+      <button mat-icon-button (click)="volverCalendario()" matTooltip="Volver al Calendario" class="text-secondary">
+        <mat-icon>arrow_back</mat-icon>
+      </button>
+      <mat-icon class="text-primary" style="font-size: 22px; width: 22px; height: 22px;">directions_bus</mat-icon>
+      <mat-card-title class="text-bg-white m-0" style="font-size: 16px;">
+        <strong>SERVICIO DE TRANSPORTE</strong>
+      </mat-card-title>
+    </div>
+
+    <!-- FILTROS RÁPIDOS (Hoy, Mañana, Esta Semana) -->
+    <div class="quick-filters d-flex gap-2 my-1">
+      <button mat-button class="pill-btn" [class.active]="filtroActivo === 'hoy'" (click)="setFiltro('hoy')">
+        <mat-icon class="me-1">today</mat-icon> Hoy
+      </button>
+      <button mat-button class="pill-btn" [class.active]="filtroActivo === 'manana'" (click)="setFiltro('manana')">
+        <mat-icon class="me-1">event</mat-icon> Mañana
+      </button>
+      <button mat-button class="pill-btn" [class.active]="filtroActivo === 'semana'" (click)="setFiltro('semana')">
+        <mat-icon class="me-1">date_range</mat-icon> Esta Semana
+      </button>
+    </div>
+
+    <!-- BOTONES EXPORTAR PDF Y EXCEL -->
+    <div class="d-flex gap-2 my-1">
+      <button mat-button (click)="mostrarVisorPdf('0ms', '0ms')"
+        class="bg-danger rounded-button text-white px-3" matTooltip="Exportar a PDF">
+        <mat-icon class="me-1">picture_as_pdf</mat-icon> Pdf
+      </button>
+
+      <button mat-button (click)="exportarExcel()"
+        class="bg-success rounded-button text-white px-3" matTooltip="Exportar a Excel">
+        <mat-icon class="me-1">description</mat-icon> Excel
+      </button>
+    </div>
+  </mat-card-header>
+
+  <mat-divider></mat-divider>
+
+  <!-- BARRA DE FILTROS EN REJILLA RESPONSIVA -->
+  <div class="filter-bar bg-white px-3 py-2">
+    <div class="row g-2 align-items-center">
+      <div class="col-6 col-sm-6 col-md-2">
+        <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
+          <mat-label>Desde</mat-label>
+          <input matInput [matDatepicker]="picker_ini" [(ngModel)]="fecha_ini" (dateChange)="onRangoChange()" required>
+          <mat-datepicker-toggle matIconSuffix [for]="picker_ini"></mat-datepicker-toggle>
+          <mat-datepicker #picker_ini></mat-datepicker>
+        </mat-form-field>
+      </div>
+
+      <div class="col-6 col-sm-6 col-md-2">
+        <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
+          <mat-label>Hasta</mat-label>
+          <input matInput [matDatepicker]="picker_fin" [(ngModel)]="fecha_fin" (dateChange)="onRangoChange()" required>
+          <mat-datepicker-toggle matIconSuffix [for]="picker_fin"></mat-datepicker-toggle>
+          <mat-datepicker #picker_fin></mat-datepicker>
+        </mat-form-field>
+      </div>
+
+      <div class="col-12 col-sm-6 col-md-2">
+        <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
+          <mat-label>Tipo Servicio</mat-label>
+          <mat-select [(ngModel)]="tipo_servicio">
+            <mat-option [value]="null">Todo</mat-option>
+            <mat-option value="HABITACION">Habitación</mat-option>
+            <mat-option value="FULL_DAY">Full Day</mat-option>
+            <mat-option value="CAMPING">Camping</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div class="col-12 col-sm-6 col-md-5">
+        <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
+          <mat-label>Filtrar por cliente, DNI, reserva o tipo servicio</mat-label>
+          <input matInput type="search" placeholder="" (keydown.enter)="busqueda(txtBusqueda.value)" #txtBusqueda
+            (keyup)="busqueda(txtBusqueda.value)">
+          <button mat-icon-button matSuffix class="text-info" (click)="busqueda(txtBusqueda.value)">
+            <mat-icon>search</mat-icon>
+          </button>
+        </mat-form-field>
+      </div>
+
+      <div class="col-12 col-md-1">
+        <button mat-button (click)="cargarDatos()" class="bg-primary rounded-button text-white w-100 btn-filtrar">
+          Filtrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <mat-divider></mat-divider>
+
+  <!-- TABLA DE DETALLE -->
+  <mat-card-content class="bg-white p-0">
+    <div class="mat-elevation-z8">
+      <div class="table-responsive">
+        <table mat-table [dataSource]="dataSource" class="tabla-transporte">
+
+          <!-- Fila sin datos -->
+          <tr *matNoDataRow>
+            <td [attr.colspan]="displayedColumns.length" class="text-center py-4" style="font-size:16px;">
+              No hay reservas con transporte para el rango seleccionado
+            </td>
+          </tr>
+
+          <!-- Nro. Reserva -->
+          <ng-container matColumnDef="nro_reserva">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 100px;">Nro. Reserva</th>
+            <td mat-cell *matCellDef="let x" class="text-center">
+              {{ x.nro_reserva || x.correlativo }}
+            </td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+
+          <!-- Fecha -->
+          <ng-container matColumnDef="fecha">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 120px;">Fecha</th>
+            <td mat-cell *matCellDef="let x" class="text-center">
+              {{ x.fecha }}
+            </td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+
+          <!-- Tipo Servicio -->
+          <ng-container matColumnDef="tipo_servicio">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 130px;">Tipo Servicio</th>
+            <td mat-cell *matCellDef="let x" class="text-center">
+              {{ x.tipo_servicio }}
+            </td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+
+          <!-- Nombre del Cliente -->
+          <ng-container matColumnDef="cliente">
+            <th mat-header-cell *matHeaderCellDef>Nombre del Cliente</th>
+            <td mat-cell *matCellDef="let x">
+              {{ x.cliente }}
+            </td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+
+          <!-- DNI -->
+          <ng-container matColumnDef="nro_documento">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 120px;">DNI</th>
+            <td mat-cell *matCellDef="let x" class="text-center">
+              {{ x.nro_documento || '-' }}
+            </td>
+            <td mat-footer-cell *matFooterCellDef class="text-end fw-bold">TOTAL:</td>
+          </ng-container>
+
+          <!-- Cantidad Adultos -->
+          <ng-container matColumnDef="cantidad_adulto">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 110px;">Cant. Adultos</th>
+            <td mat-cell *matCellDef="let x" class="text-center">
+              {{ x.cantidad_adulto }}
+            </td>
+            <td mat-footer-cell *matFooterCellDef class="text-center fw-bold">{{ resumen().total_adultos }}</td>
+          </ng-container>
+
+          <!-- Cantidad Niños -->
+          <ng-container matColumnDef="cantidad_ninio">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 110px;">Cant. Niños</th>
+            <td mat-cell *matCellDef="let x" class="text-center">
+              {{ x.cantidad_ninio }}
+            </td>
+            <td mat-footer-cell *matFooterCellDef class="text-center fw-bold">{{ resumen().total_ninios }}</td>
+          </ng-container>
+
+          <!-- Total (Adultos + Niños) -->
+          <ng-container matColumnDef="cantidad_personas">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 100px;">Total</th>
+            <td mat-cell *matCellDef="let x" class="text-center">
+              {{ x.cantidad_personas }}
+            </td>
+            <td mat-footer-cell *matFooterCellDef class="text-center fw-bold">{{ resumen().total_personas }}</td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns" class="bg-dark text-white"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns;" id="fila{{ row.reserva_id }}"></tr>
+          <tr mat-footer-row *matFooterRowDef="displayedColumns" [hidden]="reporteTransporte().length === 0" class="tabla-footer-row"></tr>
+
+        </table>
+      </div>
+      <mat-divider></mat-divider>
+      <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="25" showFirstLastButtons
+        class="bg-light"></mat-paginator>
+    </div>
+  </mat-card-content>
+</mat-card>

@@ -218,5 +218,35 @@ export class ReporteService{
    }
    //END:Reporte Reserva Externa Comisiones
 
+   //BEGIN:Reporte Servicio de Transporte
+   list_transporte(fecha_ini: string, fecha_fin: string, tipo_servicio: any = null): Observable<RespuestaRequest<any>> {
+      let params = new HttpParams()
+         .set('fecha_ini', fecha_ini)
+         .set('fecha_fin', fecha_fin);
+      if (tipo_servicio) {
+         params = params.set('tipo_servicio', tipo_servicio);
+      }
+      return this.http.get<RespuestaRequest<any>>(`${this.URL_API_BASE}/list_transporte`, { params });
+   }
+
+   exportar_list_transporte(fecha_ini: string, fecha_fin: string, tipo_servicio: any = null): Observable<String> {
+      let params = new HttpParams()
+         .set('fecha_ini', fecha_ini)
+         .set('fecha_fin', fecha_fin);
+      if (tipo_servicio) {
+         params = params.set('tipo_servicio', tipo_servicio);
+      }
+      return this.http.get<String>(`${this.URL_API_BASE}/export_list_transporte`, { params });
+   }
+
+   exportar_transporte_excel(fecha_ini: string, fecha_fin: string, tipo_servicio: any = null): Observable<string> {
+      return this.http.post<string>(`${this.URL_API_BASE}/export_transporte_excel`, {
+         fecha_ini: fecha_ini,
+         fecha_fin: fecha_fin,
+         tipo_servicio: tipo_servicio
+      });
+   }
+   //END:Reporte Servicio de Transporte
+
 }
    
