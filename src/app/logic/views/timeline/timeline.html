@@ -184,7 +184,7 @@
   <div class="grp-popover-body">
     <div class="grp-section-caption">
       <span>{{ grupoPreviewData.labelSeccion }}</span>
-      <span *ngIf="grupoPreviewData.es_grupal" class="grp-caption-hint">Clic para ubicar</span>
+      <span class="grp-caption-hint">Clic para abrir reserva</span>
     </div>
     <div class="grp-rooms-grid" [class.single-room-grid]="!grupoPreviewData.es_grupal">
       <button
@@ -193,7 +193,7 @@
         class="grp-room-pill"
         [class.is-current]="h.habitacion_id === grupoPreviewData.currentHabitacionId"
         (click)="enfocarHabitacionGrupo(h)"
-        [title]="'Ir a ' + h.titulo + ' (' + h.subtitulo + ')'">
+        [title]="'Abrir reserva de ' + h.titulo + ' (' + h.subtitulo + ')'">
         <span class="grp-room-num">{{ h.badge }}</span>
         <div class="grp-room-meta">
           <span class="grp-room-desc">{{ h.subtitulo }}</span>

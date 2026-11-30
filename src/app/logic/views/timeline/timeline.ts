@@ -1439,6 +1439,10 @@ export class TimelineComponent implements AfterViewInit {
     this.cerrarGrupoPreviewInmediato();
     if (reservaDestino) {
       this.irAReservaEnTimeline(reservaDestino);
+      this.item_original = this.items.get(reservaDestino.id);
+      this.fecha_inicio = moment(reservaDestino.fecha_ini).format('YYYY-MM-DD');
+      this.fecha_final = moment(reservaDestino.fecha_fin).format('YYYY-MM-DD');
+      this.mostrarEditar(Number(reservaDestino.id));
     }
   }
 
