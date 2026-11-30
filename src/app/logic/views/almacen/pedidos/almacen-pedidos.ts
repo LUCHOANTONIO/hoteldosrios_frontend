@@ -27,8 +27,8 @@ import { PdfViewerComponent } from '../../../shared/views/pdf-viewer/pdf-viewer'
 import { AlmacenService } from '../../../services/almacen.service';
 import { AlmacenSeleccionarProductoModalComponent } from '../compras/almacen-compras';
 import {
-  EstadoPedidoType,
   InvDetallePedidoModel,
+  InvEstadoPedidoModel,
   InvPedidoModel,
   InvProductoModel,
   InvProveedorModel
@@ -1073,9 +1073,14 @@ export class AlmacenPedidosComponent implements AfterViewInit {
   pedidoSeleccionado!: InvPedidoModel;
   proveedores: InvProveedorModel[] = [];
   productos: InvProductoModel[] = [];
+  estadosPedido: InvEstadoPedidoModel[] = [
+    { id: 1, descripcion: 'Pendiente' },
+    { id: 2, descripcion: 'Recibido' },
+    { id: 3, descripcion: 'Anulado' }
+  ];
   buttonEnabled = false;
 
-  filtroEstado: 'TODOS' | EstadoPedidoType = 'TODOS';
+  filtroEstadoId: 'TODOS' | number = 'TODOS';
   textoFiltro = '';
 
   displayedColumns: string[] = [
@@ -1108,11 +1113,15 @@ export class AlmacenPedidosComponent implements AfterViewInit {
     forkJoin({
       pedidos: this.almacenService.listarPedidos(),
       proveedores: this.almacenService.listarProveedores(),
-      productos: this.almacenService.listarProductos()
+      productos: this.almacenService.listarProductos(),
+      estados: this.almacenService.listarEstadosPedido()
     }).subscribe({
       next: res => {
         this.proveedores = res.proveedores || [];
         this.productos = res.productos || [];
+        if (res.estados?.length) {
+          this.estadosPedido = res.estados;
+        }
         this.actualizarDataSource(res.pedidos || []);
         this.buttonEnabled = true;
       },
@@ -1127,8 +1136,8 @@ export class AlmacenPedidosComponent implements AfterViewInit {
     this.aplicarFiltros();
   }
 
-  filtrarPorEstado(estado: 'TODOS' | EstadoPedidoType): void {
-    this.filtroEstado = estado;
+  filtrarPorEstado(estadoId: 'TODOS' | number): void {
+    this.filtroEstadoId = estadoId;
     this.aplicarFiltros();
   }
 
@@ -1139,12 +1148,12 @@ export class AlmacenPedidosComponent implements AfterViewInit {
 
   private aplicarFiltros(): void {
     let filtrados = [...this.pedidos];
-    if (this.filtroEstado !== 'TODOS') {
-      filtrados = filtrados.filter(p => p.estado === this.filtroEstado);
+    if (this.filtroEstadoId !== 'TODOS') {
+      filtrados = filtrados.filter(p => Number(p.estado_pedido_id || 1) === Number(this.filtroEstadoId));
     }
     if (this.textoFiltro) {
       filtrados = filtrados.filter(p => {
-        const blob = `${p.nro_documento || ''} ${p.proveedor_nombre || ''} ${p.estado || ''} ${p.detalle || ''} ${p.compra_nro_documento || ''}`.toLowerCase();
+        const blob = `${p.nro_documento || ''} ${p.proveedor_nombre || ''} ${p.estado_descripcion || p.estado || ''} ${p.detalle || ''} ${p.compra_nro_documento || ''}`.toLowerCase();
         return blob.includes(this.textoFiltro);
       });
     }
@@ -1154,9 +1163,9 @@ export class AlmacenPedidosComponent implements AfterViewInit {
     }
   }
 
-  contarPorEstado(estado: 'TODOS' | EstadoPedidoType): number {
-    if (estado === 'TODOS') return this.pedidos.length;
-    return this.pedidos.filter(p => p.estado === estado).length;
+  contarPorEstado(estadoId: 'TODOS' | number): number {
+    if (estadoId === 'TODOS') return this.pedidos.length;
+    return this.pedidos.filter(p => Number(p.estado_pedido_id || 1) === Number(estadoId)).length;
   }
 
   abrirCatalogoProveedores(): void {
@@ -1176,6 +1185,7 @@ export class AlmacenPedidosComponent implements AfterViewInit {
   mostrarFormularioNuevo(): void {
     const nuevo: InvPedidoModel = {
       proveedor_id: this.proveedores[0]?.id || 0,
+      estado_pedido_id: 1,
       fecha: new Date().toISOString().slice(0, 10),
       fecha_entrega: null,
       detalle: '',
@@ -1224,24 +1234,9 @@ export class AlmacenPedidosComponent implements AfterViewInit {
     });
   }
 
-  aprobarPedido(item: InvPedidoModel): void {
-    if (!item.id) return;
-    this.almacenService.cambiarEstadoPedido(item.id, 'APROBADO').subscribe({
-      next: res => {
-        if (res.correcto) {
-          const data = JSON.parse(res.dato);
-          this.actualizarDataSource(data.pedidos);
-          this.alertService.show(`Pedido ${item.nro_documento} aprobado`, { duration: 3000, type: 'success' });
-        } else {
-          this.alertService.show(res.mensaje || 'No se pudo aprobar el pedido', { duration: 3500, type: 'info' });
-        }
-      }
-    });
-  }
-
   anularPedido(item: InvPedidoModel): void {
     if (!item.id) return;
-    this.almacenService.cambiarEstadoPedido(item.id, 'ANULADO', 'Anulado por usuario').subscribe({
+    this.almacenService.cambiarEstadoPedido(item.id, 3, 'Anulado por usuario').subscribe({
       next: res => {
         if (res.correcto) {
           const data = JSON.parse(res.dato);

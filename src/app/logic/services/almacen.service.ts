@@ -8,6 +8,7 @@ import {
   InvUnidadMedidaModel,
   InvProductoModel,
   InvProveedorModel,
+  InvEstadoPedidoModel,
   InvPedidoModel,
   EstadoPedidoType,
   InvCompraModel,
@@ -84,6 +85,10 @@ export class AlmacenService {
   }
 
   // Pedidos / Órdenes de Pedido
+  listarEstadosPedido(): Observable<InvEstadoPedidoModel[]> {
+    return this.http.get<InvEstadoPedidoModel[]>(`${this.URL_API}/estados_pedido`);
+  }
+
   listarPedidos(): Observable<InvPedidoModel[]> {
     return this.http.get<InvPedidoModel[]>(`${this.URL_API}/pedidos`);
   }
@@ -96,8 +101,8 @@ export class AlmacenService {
     return this.http.put<RespuestaRequest<any>>(`${this.URL_API}/pedidos/${id}`, data);
   }
 
-  cambiarEstadoPedido(id: number, estado: EstadoPedidoType, motivo?: string): Observable<RespuestaRequest<any>> {
-    return this.http.post<RespuestaRequest<any>>(`${this.URL_API}/pedidos/${id}/estado`, { estado, motivo });
+  cambiarEstadoPedido(id: number, estado_pedido_id: number, motivo?: string): Observable<RespuestaRequest<any>> {
+    return this.http.post<RespuestaRequest<any>>(`${this.URL_API}/pedidos/${id}/estado`, { estado_pedido_id, motivo });
   }
 
   recibirPedido(

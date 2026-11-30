@@ -32,7 +32,12 @@ export interface InvProveedorModel {
   direccion?: string;
 }
 
-export type EstadoPedidoType = 'PENDIENTE' | 'APROBADO' | 'RECIBIDO' | 'ANULADO';
+export type EstadoPedidoType = 'PENDIENTE' | 'RECIBIDO' | 'ANULADO';
+
+export interface InvEstadoPedidoModel {
+  id: number;
+  descripcion: string;
+}
 
 export interface InvDetallePedidoModel {
   id?: number;
@@ -60,6 +65,8 @@ export interface InvPedidoModel {
   agencia_id?: number;
   fecha: string;
   fecha_entrega?: string | null;
+  estado_pedido_id?: number;
+  estado_descripcion?: string;
   estado?: EstadoPedidoType;
   detalle?: string;
   total_estimado?: number;

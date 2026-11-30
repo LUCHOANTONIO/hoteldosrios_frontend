@@ -17,21 +17,14 @@
     </div>
 
     <div class="d-flex flex-wrap align-items-center gap-1">
-      <button type="button" class="filtro-chip" [class.activo]="filtroEstado === 'TODOS'" (click)="filtrarPorEstado('TODOS')">
+      <button type="button" class="filtro-chip" [class.activo]="filtroEstadoId === 'TODOS'" (click)="filtrarPorEstado('TODOS')">
         Todos ({{ contarPorEstado('TODOS') }})
       </button>
-      <button type="button" class="filtro-chip" [class.activo]="filtroEstado === 'PENDIENTE'" (click)="filtrarPorEstado('PENDIENTE')">
-        Pendientes ({{ contarPorEstado('PENDIENTE') }})
-      </button>
-      <button type="button" class="filtro-chip" [class.activo]="filtroEstado === 'APROBADO'" (click)="filtrarPorEstado('APROBADO')">
-        Aprobados ({{ contarPorEstado('APROBADO') }})
-      </button>
-      <button type="button" class="filtro-chip" [class.activo]="filtroEstado === 'RECIBIDO'" (click)="filtrarPorEstado('RECIBIDO')">
-        Recibidos ({{ contarPorEstado('RECIBIDO') }})
-      </button>
-      <button type="button" class="filtro-chip" [class.activo]="filtroEstado === 'ANULADO'" (click)="filtrarPorEstado('ANULADO')">
-        Anulados ({{ contarPorEstado('ANULADO') }})
-      </button>
+      @for (est of estadosPedido; track est.id) {
+        <button type="button" class="filtro-chip" [class.activo]="filtroEstadoId === est.id" (click)="filtrarPorEstado(est.id)">
+          {{ est.descripcion }} ({{ contarPorEstado(est.id) }})
+        </button>
+      }
     </div>
 
     <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-left: auto; min-width: 230px;">
@@ -90,7 +83,7 @@
                 <mat-icon>download</mat-icon>
               </button>
 
-              @if (x.estado === 'PENDIENTE' || x.estado === 'APROBADO') {
+              @if (x.estado_pedido_id === 1) {
                 <button
                   mat-icon-button
                   (click)="mostrarEditar(x)"
@@ -99,20 +92,7 @@
                 >
                   <mat-icon>edit</mat-icon>
                 </button>
-              }
 
-              @if (x.estado === 'PENDIENTE') {
-                <button
-                  mat-icon-button
-                  (click)="aprobarPedido(x)"
-                  class="text-info"
-                  matTooltip="Aprobar Orden de Pedido"
-                >
-                  <mat-icon>task_alt</mat-icon>
-                </button>
-              }
-
-              @if (x.estado === 'PENDIENTE' || x.estado === 'APROBADO') {
                 <button
                   mat-icon-button
                   (click)="abrirModalRecibirPedido(x)"
@@ -121,9 +101,7 @@
                 >
                   <mat-icon>inventory</mat-icon>
                 </button>
-              }
 
-              @if (x.estado !== 'RECIBIDO' && x.estado !== 'ANULADO') {
                 <button
                   mat-icon-button
                   (click)="anularPedido(x)"
@@ -134,7 +112,7 @@
                 </button>
               }
 
-              @if (x.estado !== 'RECIBIDO') {
+              @if (x.estado_pedido_id !== 2) {
                 <button
                   mat-icon-button
                   (click)="mostrarConfirmarEliminar('0ms', '0ms', x)"
@@ -209,13 +187,12 @@
               <span
                 class="estado-badge"
                 [ngClass]="{
-                  'estado-pendiente': x.estado === 'PENDIENTE',
-                  'estado-aprobado': x.estado === 'APROBADO',
-                  'estado-recibido': x.estado === 'RECIBIDO',
-                  'estado-anulado': x.estado === 'ANULADO'
+                  'estado-pendiente': x.estado_pedido_id === 1,
+                  'estado-recibido': x.estado_pedido_id === 2,
+                  'estado-anulado': x.estado_pedido_id === 3
                 }"
               >
-                {{ x.estado }}
+                {{ x.estado_descripcion || x.estado }}
               </span>
             </td>
           </ng-container>

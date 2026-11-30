@@ -20,6 +20,8 @@ import { forkJoin } from 'rxjs';
 import { SpanishPaginatorIntl } from '../../../../base/utils/spanish-paginator-intl';
 import { ConfirmarEliminarComponent } from '../../../../base/shared/views/confirmar-eliminar/confirmar-eliminar';
 import { BotonGuardarDirective } from '../../../../base/shared/directives/boton-guardar.directive';
+import { PreventEnterSubmitDirective } from '../../../../base/shared/directives/prevent-enter-submit.directive';
+import { PreventEnterSelectDirective } from '../../../../base/shared/directives/prevent-enter-select.directive';
 import { AlertService } from '../../../../base/services/local/alert.service';
 import { AlmacenService } from '../../../services/almacen.service';
 import { InvCategoriaModel, InvProductoModel, InvUnidadMedidaModel } from '../../../models/almacen.model';
@@ -40,11 +42,12 @@ import { InvCategoriaModel, InvProductoModel, InvUnidadMedidaModel } from '../..
     MatIconModule,
     MatProgressSpinnerModule,
     BotonGuardarDirective,
+    PreventEnterSubmitDirective,
     CdkDrag,
     CdkDragHandle
   ],
   template: `
-    <form autocomplete="off" (ngSubmit)="submit(f)" #f="ngForm">
+    <form autocomplete="off" (ngSubmit)="submit(f)" #f="ngForm" appPreventEnterSubmit>
       <h1 mat-dialog-title cdkDrag cdkDragRootElement=".cdk-overlay-pane" cdkDragHandle class="text-bg-dark dialog-header">
         CATEGORIA DE ALMACEN
         <button mat-icon-button mat-dialog-close type="button">
@@ -124,11 +127,12 @@ export class AlmacenCategoriaFormComponent {
     MatIconModule,
     MatProgressSpinnerModule,
     BotonGuardarDirective,
+    PreventEnterSubmitDirective,
     CdkDrag,
     CdkDragHandle
   ],
   template: `
-    <form autocomplete="off" (ngSubmit)="submit(f)" #f="ngForm">
+    <form autocomplete="off" (ngSubmit)="submit(f)" #f="ngForm" appPreventEnterSubmit>
       <h1 mat-dialog-title cdkDrag cdkDragRootElement=".cdk-overlay-pane" cdkDragHandle class="text-bg-dark dialog-header">
         UNIDAD DE MEDIDA
         <button mat-icon-button mat-dialog-close type="button">
@@ -204,11 +208,13 @@ export class AlmacenUnidadMedidaFormComponent {
     MatTooltipModule,
     MatProgressSpinnerModule,
     BotonGuardarDirective,
+    PreventEnterSubmitDirective,
+    PreventEnterSelectDirective,
     CdkDrag,
     CdkDragHandle
   ],
   template: `
-    <form autocomplete="off" (ngSubmit)="submit(f)" #f="ngForm">
+    <form autocomplete="off" (ngSubmit)="submit(f)" #f="ngForm" appPreventEnterSubmit>
       <h1 mat-dialog-title cdkDrag cdkDragRootElement=".cdk-overlay-pane" cdkDragHandle class="text-bg-dark dialog-header">
         PRODUCTOS DE ALMACEN
         <button mat-icon-button mat-dialog-close type="button">
@@ -221,21 +227,21 @@ export class AlmacenUnidadMedidaFormComponent {
           <div class="col-12 col-md-6">
             <mat-form-field class="w-100">
               <mat-label>Código</mat-label>
-              <input matInput [(ngModel)]="producto.sku" name="sku" required />
+              <input matInput [(ngModel)]="producto.sku" name="sku" #txtSku (keydown.enter)="txtNombre.focus()" required />
             </mat-form-field>
           </div>
 
           <div class="col-12 col-md-6">
             <mat-form-field class="w-100">
               <mat-label>Nombre del Producto</mat-label>
-              <input matInput [(ngModel)]="producto.nombre" name="nombre" required />
+              <input matInput [(ngModel)]="producto.nombre" name="nombre" #txtNombre (keydown.enter)="cboCategoria.focus()" required />
             </mat-form-field>
           </div>
 
           <div class="col-12 col-md-6">
             <mat-form-field class="w-100">
               <mat-label>Categoría</mat-label>
-              <mat-select [(ngModel)]="producto.categoria_id" name="categoria_id" required>
+              <mat-select [(ngModel)]="producto.categoria_id" name="categoria_id" #cboCategoria appPreventEnterSelect (keydown.enter)="cboUnidad.focus()" required>
                 @for (x of categorias; track x.id) {
                   <mat-option [value]="x.id">{{ x.descripcion }}</mat-option>
                 }
@@ -256,7 +262,7 @@ export class AlmacenUnidadMedidaFormComponent {
           <div class="col-12 col-md-6">
             <mat-form-field class="w-100">
               <mat-label>Unidad de Medida</mat-label>
-              <mat-select [(ngModel)]="producto.unidad_medida_id" name="unidad_medida_id" required>
+              <mat-select [(ngModel)]="producto.unidad_medida_id" name="unidad_medida_id" #cboUnidad appPreventEnterSelect (keydown.enter)="txtStockMinimo.focus()" required>
                 @for (u of unidadesMedida; track u.unidad_medida_id) {
                   <mat-option [value]="u.unidad_medida_id">{{ u.descripcion }}</mat-option>
                 }
@@ -273,12 +279,19 @@ export class AlmacenUnidadMedidaFormComponent {
               </button>
             </mat-form-field>
           </div>
+
+          <div class="col-12 col-md-6">
+            <mat-form-field class="w-100">
+              <mat-label>Stock Mínimo</mat-label>
+              <input matInput type="number" min="0" step="any" [(ngModel)]="producto.stock_minimo" name="stock_minimo" #txtStockMinimo (keydown.enter)="btnGuardar._elementRef.nativeElement.focus()" required />
+            </mat-form-field>
+          </div>
         </div>
       </mat-dialog-content>
 
       <mat-dialog-actions class="d-flex justify-content-around bg-light">
         <button mat-raised-button mat-dialog-close type="button" class="bg-primary text-white">Cancelar</button>
-        <button mat-raised-button type="submit" class="bg-success text-black" appBotonGuardar [form]="f">
+        <button mat-raised-button type="submit" #btnGuardar class="bg-success text-black" appBotonGuardar [form]="f">
           <mat-icon class="d-none"><mat-spinner diameter="18"></mat-spinner></mat-icon>Guardar
         </button>
       </mat-dialog-actions>
@@ -412,7 +425,8 @@ export class AlmacenProductosComponent implements AfterViewInit {
     'nombre',
     'categoria_nombre',
     'unidad_medida',
-    'stock_actual'
+    'stock_actual',
+    'stock_minimo'
   ];
   dataSource: MatTableDataSource<InvProductoModel> = new MatTableDataSource<InvProductoModel>([]);
 
