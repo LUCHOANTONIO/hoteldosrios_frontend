@@ -8,6 +8,103 @@ table {
   overflow: hidden;
 }
 
+.report-header {
+  gap: 12px;
+}
+
+.btn-back-timeline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+  .back-icon-circle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #eff6ff;
+    color: #2563eb;
+    transition: all 0.2s ease;
+
+    mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+      transition: transform 0.2s ease;
+    }
+  }
+
+  .back-text {
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+  }
+
+  &:hover {
+    background: #1e3a8a;
+    border-color: #1e3a8a;
+    color: #ffffff;
+    box-shadow: 0 3px 8px rgba(30, 58, 138, 0.2);
+
+    .back-icon-circle {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+
+      mat-icon {
+        transform: translateX(-2px);
+      }
+    }
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.header-divider {
+  width: 1px;
+  height: 24px;
+  background: #cbd5e1;
+}
+
+.report-title-group {
+  .title-icon-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #fff7ed;
+    color: #ea580c;
+    border: 1px solid #fed7aa;
+
+    mat-icon {
+      font-size: 19px;
+      width: 19px;
+      height: 19px;
+    }
+  }
+
+  .report-main-title {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: 0.3px;
+  }
+}
+
 // HEADER Y FILTROS RÁPIDOS
 .quick-filters {
   display: flex;
@@ -53,7 +150,7 @@ table {
   }
 
   .btn-filtrar {
-    height: 48px;
+    height: 36px;
     font-weight: 600;
   }
 }

@@ -1,15 +1,23 @@
 <mat-card class="my-1 report-card" appearance="outlined">
 
   <!-- CABECERA PRINCIPAL UNIFORME -->
-  <mat-card-header class="bg-light d-flex justify-content-between align-items-center flex-wrap pt-2 pb-2 px-3">
-    <div class="d-flex align-items-center gap-2 my-1">
-      <button mat-icon-button (click)="volverCalendario()" matTooltip="Volver al Calendario" class="text-secondary">
-        <mat-icon>arrow_back</mat-icon>
+  <div class="report-header bg-light d-flex justify-content-between align-items-center flex-wrap py-2 px-3">
+    <div class="d-flex align-items-center gap-3 my-1">
+      <button type="button" class="btn-back-timeline" (click)="volverCalendario()" matTooltip="Volver al calendario">
+        <span class="back-icon-circle">
+          <mat-icon>arrow_back</mat-icon>
+        </span>
+        <span class="back-text">Volver al calendario</span>
       </button>
-      <mat-icon class="text-primary" style="font-size: 22px; width: 22px; height: 22px;">restaurant</mat-icon>
-      <mat-card-title class="text-bg-white m-0" style="font-size: 16px;">
-        <strong>SERVICIO DE ALIMENTOS</strong>
-      </mat-card-title>
+
+      <div class="header-divider"></div>
+
+      <div class="report-title-group d-flex align-items-center gap-2">
+        <div class="title-icon-badge">
+          <mat-icon>restaurant</mat-icon>
+        </div>
+        <h2 class="report-main-title m-0">SERVICIO DE ALIMENTOS</h2>
+      </div>
     </div>
 
     <!-- FILTROS RÁPIDOS (Hoy, Mañana, Esta Semana) -->
@@ -37,7 +45,7 @@
         <mat-icon class="me-1">description</mat-icon> Excel
       </button>
     </div>
-  </mat-card-header>
+  </div>
 
   <mat-divider></mat-divider>
 
@@ -95,59 +103,6 @@
     </div>
   </div>
 
-  <!-- TARJETAS KPIS DE RESUMEN DE ALIMENTOS RESPONSIVAS -->
-  <div class="kpi-container px-3 py-2 bg-light">
-    <div class="row g-2">
-      <div class="col-6 col-sm-4 col-md-2">
-        <div class="kpi-card kpi-reservas">
-          <div class="kpi-icon"><mat-icon>meeting_room</mat-icon></div>
-          <div class="kpi-value">{{ resumen().total_reservas }}</div>
-          <div class="kpi-label">Reservas</div>
-        </div>
-      </div>
-
-      <div class="col-6 col-sm-4 col-md-2">
-        <div class="kpi-card kpi-adultos">
-          <div class="kpi-icon"><mat-icon>person</mat-icon></div>
-          <div class="kpi-value">{{ resumen().total_adultos }}</div>
-          <div class="kpi-label">Adultos (Estadía)</div>
-        </div>
-      </div>
-
-      <div class="col-6 col-sm-4 col-md-2">
-        <div class="kpi-card kpi-ninios">
-          <div class="kpi-icon"><mat-icon>child_care</mat-icon></div>
-          <div class="kpi-value">{{ resumen().total_ninios }}</div>
-          <div class="kpi-label">Niños (Estadía)</div>
-        </div>
-      </div>
-
-      <div class="col-6 col-sm-4 col-md-2">
-        <div class="kpi-card kpi-incluidos">
-          <div class="kpi-icon"><mat-icon>fact_check</mat-icon></div>
-          <div class="kpi-value">{{ resumen().total_incluidos }}</div>
-          <div class="kpi-label">Subtotal Estadía</div>
-        </div>
-      </div>
-
-      <div class="col-6 col-sm-4 col-md-2">
-        <div class="kpi-card kpi-extras">
-          <div class="kpi-icon"><mat-icon>add_circle_outline</mat-icon></div>
-          <div class="kpi-value">{{ resumen().total_extras }}</div>
-          <div class="kpi-label">Alim. Extras</div>
-        </div>
-      </div>
-
-      <div class="col-12 col-sm-4 col-md-2">
-        <div class="kpi-card kpi-total">
-          <div class="kpi-icon"><mat-icon>restaurant_menu</mat-icon></div>
-          <div class="kpi-value kpi-total-val">{{ resumen().gran_total_alimentos }}</div>
-          <div class="kpi-label kpi-total-lbl">TOTAL A PREPARAR</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <mat-divider></mat-divider>
 
   <!-- TABLA DE DETALLE -->
@@ -165,120 +120,102 @@
 
           <!-- Nro. Reserva -->
           <ng-container matColumnDef="nro_reserva">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 85px;">Nro. Reserva</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
-              <span class="badge-reserva">{{ x.nro_reserva || x.correlativo }}</span>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 6%;">Nro. Reserva</th>
+            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
+              {{ x.nro_reserva || x.correlativo }}
             </td>
           </ng-container>
 
           <!-- Habitación -->
           <ng-container matColumnDef="habitacion">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 110px;">Habitación</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
-              <span class="badge-habitacion">{{ x.habitacion }}</span>
-              @if (x.is_full_day) {
-                <span class="badge-fullday ms-1">Full Day</span>
-              }
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 8%;">Habitación</th>
+            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
+              {{ x.habitacion }}{{ x.is_full_day ? ' (Full Day)' : '' }}
             </td>
           </ng-container>
 
           <!-- Cliente -->
           <ng-container matColumnDef="cliente">
-            <th mat-header-cell *matHeaderCellDef>Cliente</th>
+            <th mat-header-cell *matHeaderCellDef style="width: 16%;">Cliente</th>
             <td mat-cell *matCellDef="let x">
-              <strong>{{ x.cliente }}</strong>
+              {{ x.cliente }}
               @if (x.telefono) {
-                <div class="text-muted small">
-                  <mat-icon style="font-size: 12px; width: 12px; height: 12px; vertical-align: middle;">call</mat-icon>
-                  {{ x.telefono }}
-                </div>
+                <div class="text-muted small">{{ x.telefono }}</div>
               }
             </td>
           </ng-container>
 
           <!-- Entrada -->
           <ng-container matColumnDef="fecha_ingreso">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 125px;">Entrada</th>
-            <td mat-cell *matCellDef="let x" class="text-center small">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 11%;">Entrada</th>
+            <td mat-cell *matCellDef="let x" class="text-center small text-nowrap">
               {{ x.fecha_ini_fmt }}
             </td>
           </ng-container>
 
           <!-- Salida -->
           <ng-container matColumnDef="fecha_salida">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 125px;">Salida</th>
-            <td mat-cell *matCellDef="let x" class="text-center small">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 11%;">Salida</th>
+            <td mat-cell *matCellDef="let x" class="text-center small text-nowrap">
               {{ x.fecha_fin_fmt }}
             </td>
           </ng-container>
 
           <!-- Adultos -->
           <ng-container matColumnDef="cantidad_adulto">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 70px;">Adultos</th>
-            <td mat-cell *matCellDef="let x" class="text-center fw-bold"> {{ x.cantidad_adulto }} </td>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 6%;">Adultos</th>
+            <td mat-cell *matCellDef="let x" class="text-center">{{ x.cantidad_adulto }}</td>
           </ng-container>
 
           <!-- Niños -->
           <ng-container matColumnDef="cantidad_ninio">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 65px;">Niños</th>
-            <td mat-cell *matCellDef="let x" class="text-center"> {{ x.cantidad_ninio }} </td>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 6%;">Niños</th>
+            <td mat-cell *matCellDef="let x" class="text-center">{{ x.cantidad_ninio }}</td>
           </ng-container>
 
           <!-- Alm. Incluidos -->
           <ng-container matColumnDef="alimentos_incluidos">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 95px;">Alim. Incluidos</th>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 8%;">Alim. Incluidos</th>
             <td mat-cell *matCellDef="let x" class="text-center">
-              <span class="badge-incluidos">{{ x.alimentos_incluidos ?? x.almuerzos_incluidos }}</span>
+              {{ x.alimentos_incluidos ?? x.almuerzos_incluidos }}
             </td>
           </ng-container>
 
           <!-- Alm. Extras -->
           <ng-container matColumnDef="alimentos_extras">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 95px;">Alim. Extras</th>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 7%;">Alim. Extras</th>
             <td mat-cell *matCellDef="let x" class="text-center">
               @if ((x.alimentos_extras ?? x.almuerzos_extras) > 0) {
-                <span class="badge-extras" [matTooltip]="x.detalle_extras">
+                <span [matTooltip]="x.detalle_extras">
                   +{{ x.alimentos_extras ?? x.almuerzos_extras }}
                 </span>
               } @else {
-                <span class="text-muted">-</span>
+                <span>-</span>
               }
             </td>
           </ng-container>
 
           <!-- Total Alimentos -->
           <ng-container matColumnDef="total_alimentos">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 105px;">Total Alim.</th>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 7%;">Total Alim.</th>
             <td mat-cell *matCellDef="let x" class="text-center">
-              <div class="badge-total-alimento">
-                <mat-icon style="font-size: 15px; width: 15px; height: 15px;">restaurant</mat-icon>
-                <span>{{ x.total_alimentos ?? x.total_almuerzos }}</span>
-              </div>
+              {{ x.total_alimentos ?? x.total_almuerzos }}
             </td>
           </ng-container>
 
           <!-- Notas / Cocina -->
           <ng-container matColumnDef="notas">
-            <th mat-header-cell *matHeaderCellDef>Notas / Cocina</th>
+            <th mat-header-cell *matHeaderCellDef style="width: 8%;">Notas / Cocina</th>
             <td mat-cell *matCellDef="let x">
-              @if (x.notas) {
-                <div class="notas-box">
-                  <mat-icon class="notas-icon">assignment</mat-icon>
-                  <span>{{ x.notas }}</span>
-                </div>
-              } @else {
-                <span class="text-muted fst-italic">-</span>
-              }
+              {{ x.notas || '-' }}
             </td>
           </ng-container>
 
           <!-- Estado -->
           <ng-container matColumnDef="estado">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 95px;">Estado</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
-              <span class="status-badge" [ngClass]="getEstadoClass(x.estado)">
-                {{ x.estado }}
-              </span>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 6%;">Estado</th>
+            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
+              {{ x.estado }}
             </td>
           </ng-container>
 

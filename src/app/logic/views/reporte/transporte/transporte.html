@@ -1,15 +1,23 @@
 <mat-card class="my-1 report-card" appearance="outlined">
 
   <!-- CABECERA PRINCIPAL UNIFORME -->
-  <mat-card-header class="bg-light d-flex justify-content-between align-items-center flex-wrap pt-2 pb-2 px-3">
-    <div class="d-flex align-items-center gap-2 my-1">
-      <button mat-icon-button (click)="volverCalendario()" matTooltip="Volver al Calendario" class="text-secondary">
-        <mat-icon>arrow_back</mat-icon>
+  <div class="report-header bg-light d-flex justify-content-between align-items-center flex-wrap py-2 px-3">
+    <div class="d-flex align-items-center gap-3 my-1">
+      <button type="button" class="btn-back-timeline" (click)="volverCalendario()" matTooltip="Volver al calendario">
+        <span class="back-icon-circle">
+          <mat-icon>arrow_back</mat-icon>
+        </span>
+        <span class="back-text">Volver al calendario</span>
       </button>
-      <mat-icon class="text-primary" style="font-size: 22px; width: 22px; height: 22px;">directions_bus</mat-icon>
-      <mat-card-title class="text-bg-white m-0" style="font-size: 16px;">
-        <strong>SERVICIO DE TRANSPORTE</strong>
-      </mat-card-title>
+
+      <div class="header-divider"></div>
+
+      <div class="report-title-group d-flex align-items-center gap-2">
+        <div class="title-icon-badge">
+          <mat-icon>directions_bus</mat-icon>
+        </div>
+        <h2 class="report-main-title m-0">SERVICIO DE TRANSPORTE</h2>
+      </div>
     </div>
 
     <!-- FILTROS RÁPIDOS (Hoy, Mañana, Esta Semana) -->
@@ -37,7 +45,7 @@
         <mat-icon class="me-1">description</mat-icon> Excel
       </button>
     </div>
-  </mat-card-header>
+  </div>
 
   <mat-divider></mat-divider>
 
@@ -110,8 +118,8 @@
 
           <!-- Nro. Reserva -->
           <ng-container matColumnDef="nro_reserva">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 100px;">Nro. Reserva</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 9%;">Nro. Reserva</th>
+            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
               {{ x.nro_reserva || x.correlativo }}
             </td>
             <td mat-footer-cell *matFooterCellDef></td>
@@ -119,8 +127,8 @@
 
           <!-- Fecha -->
           <ng-container matColumnDef="fecha">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 120px;">Fecha</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 12%;">Fecha</th>
+            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
               {{ x.fecha }}
             </td>
             <td mat-footer-cell *matFooterCellDef></td>
@@ -128,8 +136,8 @@
 
           <!-- Tipo Servicio -->
           <ng-container matColumnDef="tipo_servicio">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 130px;">Tipo Servicio</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 13%;">Tipo Servicio</th>
+            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
               {{ x.tipo_servicio }}
             </td>
             <td mat-footer-cell *matFooterCellDef></td>
@@ -137,7 +145,7 @@
 
           <!-- Nombre del Cliente -->
           <ng-container matColumnDef="cliente">
-            <th mat-header-cell *matHeaderCellDef>Nombre del Cliente</th>
+            <th mat-header-cell *matHeaderCellDef style="width: 24%;">Nombre del Cliente</th>
             <td mat-cell *matCellDef="let x">
               {{ x.cliente }}
             </td>
@@ -146,8 +154,8 @@
 
           <!-- DNI -->
           <ng-container matColumnDef="nro_documento">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 120px;">DNI</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 12%;">DNI</th>
+            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
               {{ x.nro_documento || '-' }}
             </td>
             <td mat-footer-cell *matFooterCellDef class="text-end fw-bold">TOTAL:</td>
@@ -155,7 +163,7 @@
 
           <!-- Cantidad Adultos -->
           <ng-container matColumnDef="cantidad_adulto">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 110px;">Cant. Adultos</th>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 10%;">Cant. Adultos</th>
             <td mat-cell *matCellDef="let x" class="text-center">
               {{ x.cantidad_adulto }}
             </td>
@@ -164,7 +172,7 @@
 
           <!-- Cantidad Niños -->
           <ng-container matColumnDef="cantidad_ninio">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 110px;">Cant. Niños</th>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 10%;">Cant. Niños</th>
             <td mat-cell *matCellDef="let x" class="text-center">
               {{ x.cantidad_ninio }}
             </td>
@@ -173,7 +181,7 @@
 
           <!-- Total (Adultos + Niños) -->
           <ng-container matColumnDef="cantidad_personas">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 100px;">Total</th>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 10%;">Total</th>
             <td mat-cell *matCellDef="let x" class="text-center">
               {{ x.cantidad_personas }}
             </td>
