@@ -17,6 +17,10 @@ export class DocumentoService{
         return this.http.get<string>(`${this.URL_API_BASE}/voucher_reserva/${id}`);
     }
 
+    obtenerRegistroHuesped(id:number): Observable<string> {
+        return this.http.get<string>(`${this.URL_API_BASE}/registro_huesped/${id}`);
+    }
+
     obtenerVoucherCargo(id:number): Observable<string> {        
         return this.http.get<string>(`${this.URL_API_BASE}/voucher_cargo/${id}`);
     }

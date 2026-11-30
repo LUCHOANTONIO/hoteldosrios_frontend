@@ -223,6 +223,16 @@
         <mat-icon>{{ cargandoPdfPopover === 'estado_cuenta' ? 'hourglass_top' : 'receipt_long' }}</mat-icon>
         <span>{{ cargandoPdfPopover === 'estado_cuenta' ? 'Cargando...' : 'Estado Cuenta' }}</span>
       </button>
+
+      <button
+        type="button"
+        class="grp-action-btn btn-registro-huesped"
+        [disabled]="cargandoPdfPopover !== null"
+        (click)="verRegistroHuespedDesdePopover(grupoPreviewData)"
+        title="Ver Registro de Huésped (PDF)">
+        <mat-icon>{{ cargandoPdfPopover === 'registro_huesped' ? 'hourglass_top' : 'badge' }}</mat-icon>
+        <span>{{ cargandoPdfPopover === 'registro_huesped' ? 'Cargando...' : 'Registro Huesped' }}</span>
+      </button>
     </div>
   </div>
 </div>

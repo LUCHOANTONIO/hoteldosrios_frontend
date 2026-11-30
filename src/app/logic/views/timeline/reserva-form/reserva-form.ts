@@ -1210,6 +1210,18 @@ export class ReservaFormComponent {
     }
   }
 
+  mostrarRegistroHuespedPdf() {
+    if (this.reserva && this.reserva.id > 0) {
+      const nro = this.reserva.correlativo || this.reserva.id || '';
+      const titulo = nro ? `Registro de Huésped #${nro}` : 'Registro de Huésped';
+      this.documentoService.obtenerRegistroHuesped(this.reserva.id).subscribe({
+        next: (res) => {
+          this.cargarVisorPdf(res, titulo);
+        }
+      });
+    }
+  }
+
   private cargarVisorPdf(pdf_base64: string, titulo_documento: string): void {
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 850;
     this.dialogVoucherRef = this.dialog.open(PdfViewerComponent, {

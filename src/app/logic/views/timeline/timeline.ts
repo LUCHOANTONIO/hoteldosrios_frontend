@@ -94,7 +94,7 @@ export class TimelineComponent implements AfterViewInit {
   grupoPreviewVisible = false;
   grupoPreviewTop = '0px';
   grupoPreviewLeft = '0px';
-  cargandoPdfPopover: 'comprobante' | 'estado_cuenta' | null = null;
+  cargandoPdfPopover: 'comprobante' | 'estado_cuenta' | 'registro_huesped' | null = null;
   grupoPreviewData: {
     reserva_id: number;
     es_grupal: boolean;
@@ -1490,6 +1490,30 @@ export class TimelineComponent implements AfterViewInit {
         this.cargandoPdfPopover = null;
         this.cdr.detectChanges();
         this.alertService.show("Error al obtener el estado de cuenta", { duration: 3000, type: 'error' });
+      }
+    });
+  }
+
+  verRegistroHuespedDesdePopover(data: { reserva_id: number; correlativo: number | string }) {
+    if (!data || !data.reserva_id || this.cargandoPdfPopover) return;
+    this.cargandoPdfPopover = 'registro_huesped';
+    this.cdr.detectChanges();
+
+    const nro = data.correlativo || data.reserva_id;
+    this.documentoService.obtenerRegistroHuesped(data.reserva_id).subscribe({
+      next: (pdfBase64: string) => {
+        this.cargandoPdfPopover = null;
+        this.cerrarGrupoPreviewInmediato();
+        if (pdfBase64) {
+          this.abrirModalPdfDesdeTimeline(pdfBase64, `Registro de Huésped #${nro}`);
+        } else {
+          this.alertService.show("No se pudo obtener el registro de huésped", { duration: 3000, type: 'warning' });
+        }
+      },
+      error: () => {
+        this.cargandoPdfPopover = null;
+        this.cdr.detectChanges();
+        this.alertService.show("Error al obtener el registro de huésped", { duration: 3000, type: 'error' });
       }
     });
   }
