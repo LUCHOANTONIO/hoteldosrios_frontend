@@ -16,17 +16,6 @@
       </button>
     </div>
 
-    <div class="d-flex flex-wrap align-items-center gap-1">
-      <button type="button" class="filtro-chip" [class.activo]="filtroEstadoId === 'TODOS'" (click)="filtrarPorEstado('TODOS')">
-        Todos ({{ contarPorEstado('TODOS') }})
-      </button>
-      @for (est of estadosPedido; track est.id) {
-        <button type="button" class="filtro-chip" [class.activo]="filtroEstadoId === est.id" (click)="filtrarPorEstado(est.id)">
-          {{ est.descripcion }} ({{ contarPorEstado(est.id) }})
-        </button>
-      }
-    </div>
-
     <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-left: auto; min-width: 230px;">
       <mat-label class="text-bg-light" style="font-size: 14px;">Buscar pedido o proveedor</mat-label>
       <input
@@ -48,7 +37,7 @@
       <div class="table-responsive">
         <table mat-table [dataSource]="dataSource">
           <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef style="text-align: left; vertical-align: middle; min-width: 210px;">
+            <th mat-header-cell *matHeaderCellDef style="text-align: left; vertical-align: middle; min-width: 145px;">
               <div style="display: flex; align-items: center;">
                 <button
                   mat-icon-button
@@ -74,15 +63,6 @@
                 <mat-icon>picture_as_pdf</mat-icon>
               </button>
 
-              <button
-                mat-icon-button
-                (click)="descargarDocumentoPdf(x)"
-                class="text-secondary"
-                matTooltip="Descargar PDF"
-              >
-                <mat-icon>download</mat-icon>
-              </button>
-
               @if (x.estado_pedido_id === 1) {
                 <button
                   mat-icon-button
@@ -91,24 +71,6 @@
                   matTooltip="Editar Pedido"
                 >
                   <mat-icon>edit</mat-icon>
-                </button>
-
-                <button
-                  mat-icon-button
-                  (click)="abrirModalRecibirPedido(x)"
-                  class="text-success"
-                  matTooltip="Recibir Mercadería (Generar Compra e Ingreso a Kardex)"
-                >
-                  <mat-icon>inventory</mat-icon>
-                </button>
-
-                <button
-                  mat-icon-button
-                  (click)="anularPedido(x)"
-                  class="text-warning"
-                  matTooltip="Anular Pedido"
-                >
-                  <mat-icon>block</mat-icon>
                 </button>
               }
 
@@ -158,13 +120,6 @@
           <ng-container matColumnDef="fecha">
             <th mat-header-cell *matHeaderCellDef>Emisión</th>
             <td mat-cell *matCellDef="let x">{{ x.fecha | date:'dd/MM/yyyy' }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="fecha_entrega">
-            <th mat-header-cell *matHeaderCellDef>Entrega Est.</th>
-            <td mat-cell *matCellDef="let x">
-              {{ x.fecha_entrega ? (x.fecha_entrega | date:'dd/MM/yyyy') : 'Por coordinar' }}
-            </td>
           </ng-container>
 
           <ng-container matColumnDef="total_items">

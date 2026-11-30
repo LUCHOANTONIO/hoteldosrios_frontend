@@ -28,7 +28,6 @@ import { AlmacenService } from '../../../services/almacen.service';
 import { AlmacenSeleccionarProductoModalComponent } from '../compras/almacen-compras';
 import {
   InvDetallePedidoModel,
-  InvEstadoPedidoModel,
   InvPedidoModel,
   InvProductoModel,
   InvProveedorModel
@@ -419,21 +418,12 @@ export class AlmacenProveedoresCatalogoModalComponent implements AfterViewInit {
             </mat-form-field>
           </div>
 
-          <div class="col-6 col-md-3">
+          <div class="col-12 col-md-6">
             <mat-form-field class="w-100" subscriptSizing="dynamic">
               <mat-label>Fecha de Emisión</mat-label>
               <input matInput [matDatepicker]="picker_emision" [(ngModel)]="fechaEmisionObj" name="fecha" (click)="picker_emision.open()" required />
               <mat-datepicker-toggle matIconSuffix [for]="picker_emision"></mat-datepicker-toggle>
               <mat-datepicker #picker_emision></mat-datepicker>
-            </mat-form-field>
-          </div>
-
-          <div class="col-6 col-md-3">
-            <mat-form-field class="w-100" subscriptSizing="dynamic">
-              <mat-label>Entrega Estimada</mat-label>
-              <input matInput [matDatepicker]="picker_entrega" [(ngModel)]="fechaEntregaObj" name="fecha_entrega" (click)="picker_entrega.open()" />
-              <mat-datepicker-toggle matIconSuffix [for]="picker_entrega"></mat-datepicker-toggle>
-              <mat-datepicker #picker_entrega></mat-datepicker>
             </mat-form-field>
           </div>
 
@@ -445,20 +435,10 @@ export class AlmacenProveedoresCatalogoModalComponent implements AfterViewInit {
           </div>
         </div>
 
-        <!-- BARRA PARA AGREGAR PRODUCTOS Y SUGERENCIA DE STOCK BAJO -->
+        <!-- BARRA PARA AGREGAR PRODUCTOS -->
         <div class="bg-light border rounded p-2 mt-2 mb-2">
           <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
             <span class="fw-bold text-dark" style="font-size: 13px;">Detalle de Productos Solicitados</span>
-            <button
-              mat-stroked-button
-              type="button"
-              color="warn"
-              (click)="cargarProductosStockBajo()"
-              matTooltip="Agregar automáticamente productos cuyo stock actual es menor o igual al stock mínimo"
-            >
-              <mat-icon>notification_important</mat-icon>
-              Sugerir Reposición por Stock Bajo
-            </button>
           </div>
 
           <div class="row g-2 align-items-center">
@@ -479,24 +459,17 @@ export class AlmacenProveedoresCatalogoModalComponent implements AfterViewInit {
               </mat-form-field>
             </div>
 
-            <div class="col-4 col-md-2">
+            <div class="col-6 col-md-3">
               <mat-form-field class="w-100" subscriptSizing="dynamic">
                 <mat-label>Cantidad</mat-label>
                 <input type="number" step="1" min="0.001" matInput [(ngModel)]="nuevaCantidad" [ngModelOptions]="{standalone: true}" />
               </mat-form-field>
             </div>
 
-            <div class="col-4 col-md-2">
+            <div class="col-6 col-md-3">
               <mat-form-field class="w-100" subscriptSizing="dynamic">
                 <mat-label>P/U Ref. (Bs.)</mat-label>
                 <input type="number" step="0.01" min="0" matInput [(ngModel)]="nuevoPuReferencial" [ngModelOptions]="{standalone: true}" />
-              </mat-form-field>
-            </div>
-
-            <div class="col-4 col-md-2">
-              <mat-form-field class="w-100" subscriptSizing="dynamic">
-                <mat-label>Nota ítem</mat-label>
-                <input matInput [(ngModel)]="nuevoDetalleItem" [ngModelOptions]="{standalone: true}" placeholder="Marca/presentación" />
               </mat-form-field>
             </div>
 
@@ -518,7 +491,6 @@ export class AlmacenProveedoresCatalogoModalComponent implements AfterViewInit {
                 <th>Unidad</th>
                 <th style="width: 115px;" class="text-end">Cantidad</th>
                 <th style="width: 125px;" class="text-end">P/U Ref. (Bs.)</th>
-                <th style="width: 160px;">Nota / Especificación</th>
                 <th class="text-end">Subtotal</th>
                 <th class="text-center">Quitar</th>
               </tr>
@@ -526,8 +498,8 @@ export class AlmacenProveedoresCatalogoModalComponent implements AfterViewInit {
             <tbody>
               @if (pedido.detalles.length === 0) {
                 <tr>
-                  <td colspan="8" class="text-center py-3 text-muted">
-                    Agregue productos desde el buscador o use "Sugerir Reposición por Stock Bajo"
+                  <td colspan="7" class="text-center py-3 text-muted">
+                    Agregue productos desde el buscador
                   </td>
                 </tr>
               }
@@ -558,15 +530,6 @@ export class AlmacenProveedoresCatalogoModalComponent implements AfterViewInit {
                       (ngModelChange)="recalcularFila(item)"
                     />
                   </td>
-                  <td>
-                    <input
-                      type="text"
-                      class="form-control form-control-sm"
-                      [(ngModel)]="item.detalle"
-                      [ngModelOptions]="{standalone: true}"
-                      placeholder="Opcional"
-                    />
-                  </td>
                   <td class="text-end fw-bold">{{ (item.cantidad * item.pu_referencial) | number:'1.2-2' }}</td>
                   <td class="text-center">
                     <button mat-icon-button type="button" class="text-danger" (click)="quitarItem($index)">
@@ -578,7 +541,7 @@ export class AlmacenProveedoresCatalogoModalComponent implements AfterViewInit {
             </tbody>
             <tfoot class="bg-light">
               <tr>
-                <td colspan="6" class="text-end fw-bold">TOTAL ESTIMADO DEL PEDIDO (Bs.):</td>
+                <td colspan="5" class="text-end fw-bold">TOTAL ESTIMADO DEL PEDIDO (Bs.):</td>
                 <td class="text-end fw-bold fs-6">{{ calcularTotal() | number:'1.2-2' }}</td>
                 <td></td>
               </tr>
@@ -605,13 +568,11 @@ export class AlmacenPedidoFormComponent {
   productos: InvProductoModel[] = [];
 
   fechaEmisionObj: any;
-  fechaEntregaObj: any;
 
   nuevoProductoId = 0;
   nuevoProductoTexto = '';
   nuevaCantidad = 1;
   nuevoPuReferencial = 0;
-  nuevoDetalleItem = '';
 
   constructor(
     public dialogRef: MatDialogRef<AlmacenPedidoFormComponent>,
@@ -632,7 +593,6 @@ export class AlmacenPedidoFormComponent {
     this.productos = [...(data.productos || [])];
 
     this.fechaEmisionObj = data.pedido.fecha ? moment(data.pedido.fecha) : moment();
-    this.fechaEntregaObj = data.pedido.fecha_entrega ? moment(data.pedido.fecha_entrega) : null;
 
     if (!this.pedido.proveedor_id && this.proveedores.length > 0 && this.proveedores[0].id) {
       this.pedido.proveedor_id = this.proveedores[0].id;
@@ -718,9 +678,6 @@ export class AlmacenPedidoFormComponent {
     if (existente) {
       existente.cantidad = Number((Number(existente.cantidad) + Number(this.nuevaCantidad)).toFixed(3));
       existente.pu_referencial = Number(this.nuevoPuReferencial);
-      if (this.nuevoDetalleItem.trim()) {
-        existente.detalle = this.nuevoDetalleItem.trim();
-      }
       this.recalcularFila(existente);
     } else {
       const cant = Number(this.nuevaCantidad);
@@ -732,53 +689,12 @@ export class AlmacenPedidoFormComponent {
         unidad_medida: p.unidad_medida,
         cantidad: cant,
         pu_referencial: pu,
-        subtotal: Number((cant * pu).toFixed(4)),
-        detalle: this.nuevoDetalleItem.trim()
+        subtotal: Number((cant * pu).toFixed(4))
       });
     }
 
     this.nuevaCantidad = 1;
-    this.nuevoDetalleItem = '';
     this.calcularTotal();
-  }
-
-  cargarProductosStockBajo(): void {
-    const criticos = this.productos.filter(p => p.alerta_stock || Number(p.stock_actual ?? 0) <= Number(p.stock_minimo ?? 0));
-    if (criticos.length === 0) {
-      this.alertService.show('Todos los productos tienen stock suficiente por encima del mínimo', { duration: 3500, type: 'info' });
-      return;
-    }
-
-    let agregados = 0;
-    for (const p of criticos) {
-      if (!p.id) continue;
-      const yaExiste = this.pedido.detalles.some(d => Number(d.producto_id) === Number(p.id));
-      if (yaExiste) continue;
-
-      const stockActual = Number(p.stock_actual ?? 0);
-      const stockMinimo = Number(p.stock_minimo ?? 0);
-      const sugerido = Math.max(1, stockMinimo > stockActual ? stockMinimo - stockActual : (stockMinimo > 0 ? stockMinimo : 5));
-      const pu = Number(p.costo_referencial ?? 0);
-
-      this.pedido.detalles.push({
-        producto_id: p.id,
-        producto_sku: p.sku,
-        producto_nombre: p.nombre,
-        unidad_medida: p.unidad_medida,
-        cantidad: sugerido,
-        pu_referencial: pu,
-        subtotal: Number((sugerido * pu).toFixed(4)),
-        detalle: 'Reposición por stock mínimo'
-      });
-      agregados++;
-    }
-
-    this.calcularTotal();
-    if (agregados > 0) {
-      this.alertService.show(`Se agregaron ${agregados} producto(s) con stock bajo al pedido`, { duration: 3500, type: 'success' });
-    } else {
-      this.alertService.show('Los productos con stock bajo ya están incluidos en el detalle', { duration: 3000, type: 'info' });
-    }
   }
 
   recalcularFila(item: InvDetallePedidoModel): void {
@@ -821,8 +737,7 @@ export class AlmacenPedidoFormComponent {
 
     const payload: InvPedidoModel = {
       ...this.pedido,
-      fecha: this.fechaEmisionObj ? moment(this.fechaEmisionObj).format('YYYY-MM-DD') : moment().format('YYYY-MM-DD'),
-      fecha_entrega: this.fechaEntregaObj ? moment(this.fechaEntregaObj).format('YYYY-MM-DD') : null
+      fecha: this.fechaEmisionObj ? moment(this.fechaEmisionObj).format('YYYY-MM-DD') : moment().format('YYYY-MM-DD')
     };
 
     const obs = this.pedido.id
@@ -1073,14 +988,8 @@ export class AlmacenPedidosComponent implements AfterViewInit {
   pedidoSeleccionado!: InvPedidoModel;
   proveedores: InvProveedorModel[] = [];
   productos: InvProductoModel[] = [];
-  estadosPedido: InvEstadoPedidoModel[] = [
-    { id: 1, descripcion: 'Pendiente' },
-    { id: 2, descripcion: 'Recibido' },
-    { id: 3, descripcion: 'Anulado' }
-  ];
   buttonEnabled = false;
 
-  filtroEstadoId: 'TODOS' | number = 'TODOS';
   textoFiltro = '';
 
   displayedColumns: string[] = [
@@ -1088,7 +997,6 @@ export class AlmacenPedidosComponent implements AfterViewInit {
     'nro_documento',
     'proveedor_nombre',
     'fecha',
-    'fecha_entrega',
     'total_items',
     'total_estimado',
     'estado',
@@ -1113,15 +1021,11 @@ export class AlmacenPedidosComponent implements AfterViewInit {
     forkJoin({
       pedidos: this.almacenService.listarPedidos(),
       proveedores: this.almacenService.listarProveedores(),
-      productos: this.almacenService.listarProductos(),
-      estados: this.almacenService.listarEstadosPedido()
+      productos: this.almacenService.listarProductos()
     }).subscribe({
       next: res => {
         this.proveedores = res.proveedores || [];
         this.productos = res.productos || [];
-        if (res.estados?.length) {
-          this.estadosPedido = res.estados;
-        }
         this.actualizarDataSource(res.pedidos || []);
         this.buttonEnabled = true;
       },
@@ -1136,11 +1040,6 @@ export class AlmacenPedidosComponent implements AfterViewInit {
     this.aplicarFiltros();
   }
 
-  filtrarPorEstado(estadoId: 'TODOS' | number): void {
-    this.filtroEstadoId = estadoId;
-    this.aplicarFiltros();
-  }
-
   busqueda(textoBusqueda: string): void {
     this.textoFiltro = (textoBusqueda || '').trim().toLowerCase();
     this.aplicarFiltros();
@@ -1148,9 +1047,6 @@ export class AlmacenPedidosComponent implements AfterViewInit {
 
   private aplicarFiltros(): void {
     let filtrados = [...this.pedidos];
-    if (this.filtroEstadoId !== 'TODOS') {
-      filtrados = filtrados.filter(p => Number(p.estado_pedido_id || 1) === Number(this.filtroEstadoId));
-    }
     if (this.textoFiltro) {
       filtrados = filtrados.filter(p => {
         const blob = `${p.nro_documento || ''} ${p.proveedor_nombre || ''} ${p.estado_descripcion || p.estado || ''} ${p.detalle || ''} ${p.compra_nro_documento || ''}`.toLowerCase();
@@ -1161,11 +1057,6 @@ export class AlmacenPedidosComponent implements AfterViewInit {
     if (this.paginator) {
       this.dataSource.paginator = this.paginator;
     }
-  }
-
-  contarPorEstado(estadoId: 'TODOS' | number): number {
-    if (estadoId === 'TODOS') return this.pedidos.length;
-    return this.pedidos.filter(p => Number(p.estado_pedido_id || 1) === Number(estadoId)).length;
   }
 
   abrirCatalogoProveedores(): void {
@@ -1187,7 +1078,6 @@ export class AlmacenPedidosComponent implements AfterViewInit {
       proveedor_id: this.proveedores[0]?.id || 0,
       estado_pedido_id: 1,
       fecha: new Date().toISOString().slice(0, 10),
-      fecha_entrega: null,
       detalle: '',
       detalles: []
     };

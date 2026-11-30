@@ -64,7 +64,6 @@ export interface InvPedidoModel {
   proveedor_direccion?: string;
   agencia_id?: number;
   fecha: string;
-  fecha_entrega?: string | null;
   estado_pedido_id?: number;
   estado_descripcion?: string;
   estado?: EstadoPedidoType;
