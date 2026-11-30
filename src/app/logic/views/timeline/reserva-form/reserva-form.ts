@@ -301,6 +301,7 @@ export class ReservaFormComponent {
       if (this.isFullDay()) {
         this.reserva.fecha_fin = this.reserva.fecha_ini;
       }
+      this.reserva.is_transporte = (Number(this.reserva.is_transporte) === 1 || this.reserva.is_transporte === true) ? 1 : 0;
       this.calcularTotal();
 
       if (this.is_externo && !this.reserva.forma_pago_id && this.forma_pagos && this.forma_pagos.length > 0) {
@@ -462,6 +463,20 @@ export class ReservaFormComponent {
 
   isFullDayOrCamping(): boolean {
     return this.isFullDay() || this.isCamping();
+  }
+
+  isConTransporte(): boolean {
+    return Number(this.reserva?.is_transporte) === 1 || this.reserva?.is_transporte === true;
+  }
+
+  onTransporteChange(checked: boolean): void {
+    if (this.isDisabled) return;
+    this.reserva.is_transporte = checked ? 1 : 0;
+  }
+
+  toggleTransporte(): void {
+    if (this.isDisabled) return;
+    this.reserva.is_transporte = this.isConTransporte() ? 0 : 1;
   }
 
   getLabelHabitacion(): string {
@@ -824,6 +839,7 @@ export class ReservaFormComponent {
       cantidad_ninio: cantNinio,
       precio_unit_ninio: precioNinio,
       cantidad_huesped: (cantAdulto + cantNinio) > 0 ? (cantAdulto + cantNinio) : 1,
+      is_transporte: this.isConTransporte() ? 1 : 0,
       transacciones: this.reserva.transacciones || [],
       anticipo: Number(this.reserva.anticipo) || 0,
       detalle_anticipo: (Number(this.reserva.anticipo) > 0) ? (this.reserva.detalle_anticipo || '') : ''
@@ -1017,6 +1033,7 @@ export class ReservaFormComponent {
       cantidad_ninio: cantNinio,
       precio_unit_ninio: precioNinio,
       cantidad_huesped: (cantAdulto + cantNinio) > 0 ? (cantAdulto + cantNinio) : 1,
+      is_transporte: this.isConTransporte() ? 1 : 0,
       transacciones: this.reserva.transacciones || [],
       pago_id: this.pagoRegistradoInfo?.id || null,
       forma_pago_id: formaPagoEditada,

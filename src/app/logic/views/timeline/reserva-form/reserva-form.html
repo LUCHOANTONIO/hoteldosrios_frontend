@@ -186,7 +186,7 @@
                         showCleanButton="false" required [searchFields]="['descripcion']" [disabled]="isDisabled">
                     </app-select-search>
 
-                    <mat-form-field appearance="outline" [ngClass]="isFullDay() ? 'col-12' : 'col-12 col-md-6'">
+                    <mat-form-field appearance="outline" class="col-12 col-md-6">
                         <mat-label>{{ isFullDay() ? 'Fecha' : 'Fecha Inicial' }}</mat-label>
                         <input matInput [matDatepicker]="picker_fecha_ini" [(ngModel)]="reserva.fecha_ini"
                             name="fecha_ini" [readonly]="isDisabled" #txtFechaIni required>
@@ -205,6 +205,25 @@
                         <mat-datepicker #picker_fecha_fin [disabled]="isDisabled"></mat-datepicker>
                     </mat-form-field>
                     }
+
+                    <div [ngClass]="isFullDay() ? 'col-12 col-md-6 d-flex align-items-start' : 'col-12 d-flex align-items-start mb-3'">
+                        <div class="transporte-check-box"
+                            [class.active]="isConTransporte()"
+                            [class.disabled]="isDisabled"
+                            (click)="toggleTransporte()">
+                            <div class="transporte-left">
+                                <mat-icon class="transporte-icon">directions_bus</mat-icon>
+                                <span class="transporte-title">{{ isConTransporte() ? 'Con Transporte' : 'Sin Transporte' }}</span>
+                            </div>
+                            <mat-checkbox
+                                color="primary"
+                                [checked]="isConTransporte()"
+                                [disabled]="isDisabled"
+                                (click)="$event.stopPropagation()"
+                                (change)="onTransporteChange($event.checked)">
+                            </mat-checkbox>
+                        </div>
+                    </div>
                 </div>
                 </div>
 
