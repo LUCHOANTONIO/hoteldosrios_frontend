@@ -72,6 +72,15 @@
                 >
                   <mat-icon>edit</mat-icon>
                 </button>
+
+                <button
+                  mat-icon-button
+                  (click)="recibirPedido(x)"
+                  class="text-success"
+                  matTooltip="Recibir Pedido (Cambiar a Recibido)"
+                >
+                  <mat-icon>inventory</mat-icon>
+                </button>
               }
 
               @if (x.estado_pedido_id !== 2) {

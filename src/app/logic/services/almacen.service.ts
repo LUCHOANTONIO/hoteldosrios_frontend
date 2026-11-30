@@ -101,8 +101,8 @@ export class AlmacenService {
     return this.http.put<RespuestaRequest<any>>(`${this.URL_API}/pedidos/${id}`, data);
   }
 
-  cambiarEstadoPedido(id: number, estado_pedido_id: number, motivo?: string): Observable<RespuestaRequest<any>> {
-    return this.http.post<RespuestaRequest<any>>(`${this.URL_API}/pedidos/${id}/estado`, { estado_pedido_id, motivo });
+  cambiarEstadoPedido(id: number, estado_pedido_id: number): Observable<RespuestaRequest<any>> {
+    return this.http.put<RespuestaRequest<any>>(`${this.URL_API}/pedidos/${id}`, { estado_pedido_id });
   }
 
   recibirPedido(

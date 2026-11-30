@@ -451,7 +451,7 @@ export class AlmacenPedidoFormComponent {
 }
 
 // ============================================================================
-// MODAL: RECEPCIONAR PEDIDO Y GENERAR COMPRA + ENTRADA A KARDEX
+// MODAL: RECIBIR PEDIDO (VERIFICAR CANTIDADES, ADICIONAR PRODUCTOS Y GUARDAR COMO RECIBIDO)
 // ============================================================================
 @Component({
   selector: 'app-almacen-recibir-pedido-modal',
@@ -466,6 +466,7 @@ export class AlmacenPedidoFormComponent {
     MatIconModule,
     MatDatepickerModule,
     MatProgressSpinnerModule,
+    MatTooltipModule,
     BotonGuardarDirective,
     CdkDrag,
     CdkDragHandle
@@ -473,23 +474,24 @@ export class AlmacenPedidoFormComponent {
   template: `
     <form autocomplete="off" (ngSubmit)="confirmarRecepcion()" #f="ngForm">
       <h1 mat-dialog-title cdkDrag cdkDragRootElement=".cdk-overlay-pane" cdkDragHandle class="text-bg-dark dialog-header">
-        RECEPCIONAR PEDIDO {{ pedido.nro_documento }} EN ALMACÉN
+        RECIBIR PEDIDO {{ pedido.nro_documento }}
         <button mat-icon-button mat-dialog-close type="button">
           <mat-icon style="color:white">close</mat-icon>
         </button>
       </h1>
 
       <mat-dialog-content class="mat-typography px-3 pt-2">
-        <div class="alert alert-info py-2 mb-2" style="font-size: 13px;">
-          Al confirmar la recepción se generará automáticamente la <strong>Compra</strong> para
-          <strong>{{ pedido.proveedor_nombre }}</strong> y se ingresará el stock al <strong>Kardex</strong>.
-          Puede ajustar las cantidades realmente recibidas y los costos finales de factura.
-        </div>
-
         <div class="row g-2 mb-2">
-          <div class="col-12 col-md-4">
+          <div class="col-12 col-md-5">
             <mat-form-field class="w-100" subscriptSizing="dynamic">
-              <mat-label>Fecha de Recepción</mat-label>
+              <mat-label>Proveedor</mat-label>
+              <input matInput [value]="pedido.proveedor_nombre || ''" readonly />
+            </mat-form-field>
+          </div>
+
+          <div class="col-12 col-md-3">
+            <mat-form-field class="w-100" subscriptSizing="dynamic">
+              <mat-label>Fecha</mat-label>
               <input matInput [matDatepicker]="picker_rec" [(ngModel)]="fechaRecepcion" name="fechaRecepcion" required />
               <mat-datepicker-toggle matIconSuffix [for]="picker_rec"></mat-datepicker-toggle>
               <mat-datepicker #picker_rec></mat-datepicker>
@@ -498,16 +500,69 @@ export class AlmacenPedidoFormComponent {
 
           <div class="col-12 col-md-4">
             <mat-form-field class="w-100" subscriptSizing="dynamic">
-              <mat-label>Nro. Factura / Recibo (Opcional)</mat-label>
-              <input matInput [(ngModel)]="nroDocumentoCompra" name="nroDocumentoCompra" placeholder="Autogenerado si se deja vacío" />
+              <mat-label>Observación</mat-label>
+              <input matInput [(ngModel)]="pedido.detalle" name="detalle" maxlength="500" />
             </mat-form-field>
           </div>
+        </div>
 
-          <div class="col-12 col-md-4">
-            <mat-form-field class="w-100" subscriptSizing="dynamic">
-              <mat-label>Nota de Recepción</mat-label>
-              <input matInput [(ngModel)]="observacionRecepcion" name="observacionRecepcion" placeholder="Conformidad de entrega..." />
-            </mat-form-field>
+        <div class="border rounded p-2 mb-2 bg-light">
+          <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+            <span class="fw-bold" style="font-size: 13px; color: #0b3c5d;">
+              Verificar Cantidades Recibidas o Adicionar Productos
+            </span>
+          </div>
+
+          <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-6">
+              <mat-form-field class="w-100" subscriptSizing="dynamic">
+                <mat-label>Adicionar Producto</mat-label>
+                <input
+                  matInput
+                  readonly
+                  [value]="nuevoProductoTexto"
+                  placeholder="Buscar y seleccionar producto..."
+                  (click)="abrirSelectorProducto()"
+                  style="cursor: pointer;"
+                />
+                <button
+                  mat-icon-button
+                  matSuffix
+                  type="button"
+                  color="primary"
+                  (click)="abrirSelectorProducto()"
+                  matTooltip="Buscar producto"
+                >
+                  <mat-icon>search</mat-icon>
+                </button>
+              </mat-form-field>
+            </div>
+
+            <div class="col-6 col-md-2">
+              <mat-form-field class="w-100" subscriptSizing="dynamic">
+                <mat-label>Cantidad</mat-label>
+                <input matInput type="number" step="1" min="0.001" [(ngModel)]="nuevaCantidad" name="nuevaCantidad" />
+              </mat-form-field>
+            </div>
+
+            <div class="col-6 col-md-3">
+              <mat-form-field class="w-100" subscriptSizing="dynamic">
+                <mat-label>P/U Ref. (Bs.)</mat-label>
+                <input matInput type="number" step="0.01" min="0" [(ngModel)]="nuevoPuReferencial" name="nuevoPuReferencial" />
+              </mat-form-field>
+            </div>
+
+            <div class="col-12 col-md-1 d-flex justify-content-end">
+              <button
+                mat-mini-fab
+                type="button"
+                class="bg-success text-black"
+                (click)="agregarItem()"
+                matTooltip="Adicionar producto al pedido"
+              >
+                <mat-icon>add</mat-icon>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -518,13 +573,21 @@ export class AlmacenPedidoFormComponent {
                 <th>Código</th>
                 <th>Producto</th>
                 <th>Unidad</th>
-                <th style="width: 130px;" class="text-end">Cant. Recibida</th>
-                <th style="width: 140px;" class="text-end">Costo Real (Bs.)</th>
+                <th style="width: 130px;" class="text-end">Cantidad</th>
+                <th style="width: 140px;" class="text-end">P/U Ref. (Bs.)</th>
                 <th class="text-end">Subtotal</th>
+                <th class="text-center">Quitar</th>
               </tr>
             </thead>
             <tbody>
-              @for (it of itemsRecepcion; track $index) {
+              @if (pedido.detalles.length === 0) {
+                <tr>
+                  <td colspan="7" class="text-center py-3 text-muted">
+                    No hay productos en el pedido. Adicione al menos un producto.
+                  </td>
+                </tr>
+              }
+              @for (it of pedido.detalles; track $index) {
                 <tr>
                   <td>{{ it.producto_sku }}</td>
                   <td class="fw-semibold">{{ it.producto_nombre }}</td>
@@ -532,11 +595,12 @@ export class AlmacenPedidoFormComponent {
                   <td>
                     <input
                       type="number"
-                      step="0.001"
-                      min="0"
+                      step="1"
+                      min="0.001"
                       class="form-control form-control-sm text-end"
                       [(ngModel)]="it.cantidad"
                       [ngModelOptions]="{standalone: true}"
+                      (ngModelChange)="recalcularFila(it)"
                     />
                   </td>
                   <td>
@@ -545,18 +609,25 @@ export class AlmacenPedidoFormComponent {
                       step="0.01"
                       min="0"
                       class="form-control form-control-sm text-end"
-                      [(ngModel)]="it.costo_unitario"
+                      [(ngModel)]="it.pu_referencial"
                       [ngModelOptions]="{standalone: true}"
+                      (ngModelChange)="recalcularFila(it)"
                     />
                   </td>
-                  <td class="text-end fw-bold">{{ (it.cantidad * it.costo_unitario) | number:'1.2-2' }}</td>
+                  <td class="text-end fw-bold">{{ (it.cantidad * it.pu_referencial) | number:'1.2-2' }}</td>
+                  <td class="text-center">
+                    <button mat-icon-button type="button" class="text-danger" (click)="quitarItem($index)" matTooltip="Quitar producto">
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  </td>
                 </tr>
               }
             </tbody>
             <tfoot class="bg-light">
               <tr>
-                <td colspan="5" class="text-end fw-bold">TOTAL COMPRA A REGISTRAR (Bs.):</td>
-                <td class="text-end fw-bold fs-6">{{ calcularTotalCompra() | number:'1.2-2' }}</td>
+                <td colspan="5" class="text-end fw-bold">TOTAL PEDIDO RECIBIDO (Bs.):</td>
+                <td class="text-end fw-bold fs-6">{{ calcularTotal() | number:'1.2-2' }}</td>
+                <td></td>
               </tr>
             </tfoot>
           </table>
@@ -566,7 +637,7 @@ export class AlmacenPedidoFormComponent {
       <mat-dialog-actions class="d-flex justify-content-around bg-light">
         <button mat-raised-button mat-dialog-close type="button" class="bg-primary text-white">Cancelar</button>
         <button mat-raised-button type="submit" class="bg-success text-black" appBotonGuardar [form]="f">
-          <mat-icon class="d-none"><mat-spinner diameter="18"></mat-spinner></mat-icon>Confirmar Ingreso a Almacén
+          <mat-icon class="d-none"><mat-spinner diameter="18"></mat-spinner></mat-icon>Guardar y Recibir Pedido
         </button>
       </mat-dialog-actions>
     </form>
@@ -574,76 +645,143 @@ export class AlmacenPedidoFormComponent {
 })
 export class AlmacenRecibirPedidoModalComponent {
   @ViewChild(BotonGuardarDirective) botonGuardarDirectiva!: BotonGuardarDirective;
+  readonly dialog = inject(MatDialog);
+
   pedido: InvPedidoModel;
+  productos: InvProductoModel[] = [];
   fechaRecepcion: any = moment();
-  nroDocumentoCompra = '';
-  observacionRecepcion = '';
-  itemsRecepcion: {
-    producto_id: number;
-    producto_sku?: string;
-    producto_nombre?: string;
-    unidad_medida?: string;
-    cantidad: number;
-    costo_unitario: number;
-  }[] = [];
+
+  nuevoProductoId = 0;
+  nuevoProductoTexto = '';
+  nuevaCantidad = 1;
+  nuevoPuReferencial = 0;
 
   constructor(
     public dialogRef: MatDialogRef<AlmacenRecibirPedidoModalComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: { pedido: InvPedidoModel },
+    @Inject(MAT_DIALOG_DATA) public data: { pedido: InvPedidoModel; productos: InvProductoModel[] },
     private almacenService: AlmacenService,
     private alertService: AlertService
   ) {
-    this.pedido = data.pedido;
-    this.itemsRecepcion = (data.pedido.detalles || []).map(d => ({
-      producto_id: d.producto_id,
-      producto_sku: d.producto_sku,
-      producto_nombre: d.producto_nombre,
-      unidad_medida: d.unidad_medida,
-      cantidad: Number(d.cantidad),
-      costo_unitario: Number(d.pu_referencial)
-    }));
+    this.pedido = {
+      ...data.pedido,
+      detalles: (data.pedido.detalles || []).map(d => ({ ...d }))
+    };
+    this.productos = [...(data.productos || [])];
+    this.fechaRecepcion = data.pedido.fecha ? moment(data.pedido.fecha) : moment();
+
+    if (this.productos.length > 0 && this.productos[0].id) {
+      this.onProductoChange(this.productos[0].id);
+    }
   }
 
-  calcularTotalCompra(): number {
-    return this.itemsRecepcion.reduce(
-      (acc, it) => acc + Math.max(0, Number(it.cantidad || 0)) * Math.max(0, Number(it.costo_unitario || 0)),
+  abrirSelectorProducto(): void {
+    const selRef = this.dialog.open(AlmacenSeleccionarProductoModalComponent, {
+      data: { productos: this.productos, productoActualId: this.nuevoProductoId || null },
+      width: '98vw',
+      maxWidth: '900px'
+    });
+
+    selRef.afterClosed().subscribe((prod: InvProductoModel | undefined) => {
+      if (prod?.id) {
+        this.onProductoChange(prod.id);
+      }
+    });
+  }
+
+  onProductoChange(id: number): void {
+    this.nuevoProductoId = Number(id);
+    const p = this.productos.find(x => Number(x.id) === this.nuevoProductoId);
+    if (p) {
+      this.nuevoProductoTexto = `[${p.sku}] ${p.nombre} (${p.unidad_medida})`;
+      this.nuevoPuReferencial = Number(p.costo_referencial || 0);
+    }
+  }
+
+  agregarItem(): void {
+    const p = this.productos.find(x => Number(x.id) === Number(this.nuevoProductoId));
+    if (!p || !p.id || Number(this.nuevaCantidad) <= 0 || Number(this.nuevoPuReferencial) < 0) {
+      this.alertService.show('Seleccione un producto y cantidad mayor a cero', { duration: 3000, type: 'info' });
+      return;
+    }
+
+    const existente = this.pedido.detalles.find(d => Number(d.producto_id) === Number(p.id));
+    if (existente) {
+      existente.cantidad = Number((Number(existente.cantidad) + Number(this.nuevaCantidad)).toFixed(3));
+      existente.pu_referencial = Number(this.nuevoPuReferencial);
+      this.recalcularFila(existente);
+    } else {
+      const cant = Number(this.nuevaCantidad);
+      const pu = Number(this.nuevoPuReferencial);
+      this.pedido.detalles.push({
+        producto_id: p.id,
+        producto_sku: p.sku,
+        producto_nombre: p.nombre,
+        unidad_medida: p.unidad_medida,
+        cantidad: cant,
+        pu_referencial: pu,
+        subtotal: Number((cant * pu).toFixed(4))
+      });
+    }
+
+    this.nuevaCantidad = 1;
+    this.calcularTotal();
+  }
+
+  recalcularFila(item: InvDetallePedidoModel): void {
+    const cant = Math.max(0, Number(item.cantidad || 0));
+    const pu = Math.max(0, Number(item.pu_referencial || 0));
+    item.subtotal = Number((cant * pu).toFixed(4));
+    this.calcularTotal();
+  }
+
+  quitarItem(idx: number): void {
+    this.pedido.detalles.splice(idx, 1);
+    this.calcularTotal();
+  }
+
+  calcularTotal(): number {
+    const total = (this.pedido.detalles || []).reduce(
+      (acc, it) => acc + Math.max(0, Number(it.cantidad || 0)) * Math.max(0, Number(it.pu_referencial || 0)),
       0
     );
+    this.pedido.total_estimado = Number(total.toFixed(2));
+    return this.pedido.total_estimado;
   }
 
   confirmarRecepcion(): void {
-    const validos = this.itemsRecepcion.filter(it => Number(it.cantidad) > 0 && Number(it.costo_unitario) >= 0);
-    if (validos.length === 0 || !this.pedido.id) {
-      this.alertService.show('Debe existir al menos un producto con cantidad recibida mayor a cero', { duration: 3500, type: 'info' });
+    if (!this.pedido.id) return;
+    if (this.pedido.detalles.length === 0) {
+      this.alertService.show('El pedido debe tener al menos un producto', { duration: 3500, type: 'info' });
+      return;
+    }
+    const hayInvalido = this.pedido.detalles.some(d => Number(d.cantidad) <= 0 || Number(d.pu_referencial) < 0);
+    if (hayInvalido) {
+      this.alertService.show('Verifique que todas las cantidades sean mayores a cero', { duration: 3500, type: 'info' });
       return;
     }
 
     this.botonGuardarDirectiva.deshabilitarFormBoton();
-    this.almacenService
-      .recibirPedido(this.pedido.id, {
-        fecha: this.fechaRecepcion ? moment(this.fechaRecepcion).format('YYYY-MM-DD') : moment().format('YYYY-MM-DD'),
-        nro_documento: this.nroDocumentoCompra.trim() || undefined,
-        observacion: this.observacionRecepcion.trim() || undefined,
-        detalles: validos.map(it => ({
-          producto_id: it.producto_id,
-          cantidad: Number(it.cantidad),
-          costo_unitario: Number(it.costo_unitario)
-        }))
-      })
-      .subscribe({
-        next: res => {
-          if (res.correcto) {
-            this.dialogRef.close(res);
-          } else {
-            this.botonGuardarDirectiva.habilitarFormBoton();
-            this.alertService.show(res.mensaje || 'No se pudo recepcionar el pedido', { duration: 4000, type: 'info' });
-          }
-        },
-        error: () => {
+
+    const payload: InvPedidoModel = {
+      ...this.pedido,
+      estado_pedido_id: 2,
+      fecha: this.fechaRecepcion ? moment(this.fechaRecepcion).format('YYYY-MM-DD') : moment().format('YYYY-MM-DD')
+    };
+
+    this.almacenService.actualizarPedido(this.pedido.id, payload).subscribe({
+      next: res => {
+        if (res.correcto) {
+          this.dialogRef.close(res);
+        } else {
           this.botonGuardarDirectiva.habilitarFormBoton();
-          this.alertService.show('Error al recepcionar el pedido', { duration: 4000, type: 'error' });
+          this.alertService.show(res.mensaje || 'No se pudo recibir el pedido', { duration: 4000, type: 'info' });
         }
-      });
+      },
+      error: () => {
+        this.botonGuardarDirectiva.habilitarFormBoton();
+        this.alertService.show('Error al recibir el pedido', { duration: 4000, type: 'error' });
+      }
+    });
   }
 }
 
@@ -813,9 +951,28 @@ export class AlmacenPedidosComponent implements AfterViewInit {
     });
   }
 
+  recibirPedido(item: InvPedidoModel): void {
+    this.pedidoSeleccionado = item;
+    const dialogRef = this.dialog.open(AlmacenRecibirPedidoModalComponent, {
+      data: { pedido: item, productos: this.productos },
+      width: '98vw',
+      maxWidth: '940px',
+      disableClose: true
+    });
+    this.cambiarfondoFila('honeydew');
+    dialogRef.afterClosed().subscribe(res => {
+      if (res?.correcto) {
+        const data = JSON.parse(res.dato);
+        this.actualizarDataSource(data.pedidos);
+        this.alertService.show(`Pedido ${item.nro_documento} verificado y marcado como Recibido`, { duration: 3500, type: 'success' });
+      }
+      this.cambiarfondoFila('');
+    });
+  }
+
   anularPedido(item: InvPedidoModel): void {
     if (!item.id) return;
-    this.almacenService.cambiarEstadoPedido(item.id, 3, 'Anulado por usuario').subscribe({
+    this.almacenService.cambiarEstadoPedido(item.id, 3).subscribe({
       next: res => {
         if (res.correcto) {
           const data = JSON.parse(res.dato);
@@ -825,27 +982,6 @@ export class AlmacenPedidosComponent implements AfterViewInit {
           this.alertService.show(res.mensaje || 'No se pudo anular el pedido', { duration: 3500, type: 'info' });
         }
       }
-    });
-  }
-
-  abrirModalRecibirPedido(item: InvPedidoModel): void {
-    this.pedidoSeleccionado = item;
-    const dialogRef = this.dialog.open(AlmacenRecibirPedidoModalComponent, {
-      data: { pedido: item },
-      width: '98vw',
-      maxWidth: '880px',
-      disableClose: true
-    });
-    this.cambiarfondoFila('honeydew');
-    dialogRef.afterClosed().subscribe(res => {
-      if (res?.correcto) {
-        const data = JSON.parse(res.dato);
-        this.actualizarDataSource(data.pedidos);
-        // Refrescar catálogo de productos para reflejar el nuevo stock tras la compra
-        this.almacenService.listarProductos().subscribe(prods => (this.productos = prods || []));
-        this.alertService.show('Pedido recepcionado: Compra y Kardex actualizados', { duration: 4000, type: 'success' });
-      }
-      this.cambiarfondoFila('');
     });
   }
 

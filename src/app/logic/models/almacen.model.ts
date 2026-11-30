@@ -91,6 +91,8 @@ export interface InvCompraModel {
   id?: number;
   nro_compra?: number;
   nro_documento?: string;
+  pedido_id?: number | null;
+  pedido_nro_documento?: string | null;
   proveedor_id?: number;
   proveedor_nombre: string;
   proveedor_telefono?: string;

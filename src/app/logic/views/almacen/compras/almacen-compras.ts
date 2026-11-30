@@ -25,7 +25,7 @@ import { BotonGuardarDirective } from '../../../../base/shared/directives/boton-
 import { PreventEnterSubmitDirective } from '../../../../base/shared/directives/prevent-enter-submit.directive';
 import { AlertService } from '../../../../base/services/local/alert.service';
 import { AlmacenService } from '../../../services/almacen.service';
-import { InvCompraModel, InvDetalleCompraModel, InvProductoModel, InvProveedorModel } from '../../../models/almacen.model';
+import { InvCompraModel, InvDetalleCompraModel, InvPedidoModel, InvProductoModel, InvProveedorModel } from '../../../models/almacen.model';
 
 // ============================================================================
 // DIALOG FORM: ALTA / EDICIÓN DE PROVEEDOR (inv_proveedor)
@@ -480,6 +480,145 @@ export class AlmacenSeleccionarProductoModalComponent implements AfterViewInit {
 }
 
 // ============================================================================
+// MODAL: IMPORTAR ORDEN DE PEDIDO A COMPRA
+// ============================================================================
+@Component({
+  selector: 'app-almacen-seleccionar-pedido-modal',
+  standalone: true,
+  imports: [
+    CommonModule,
+    MatDialogModule,
+    MatTableModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+    MatIconModule,
+    MatPaginatorModule,
+    CdkDrag,
+    CdkDragHandle
+  ],
+  providers: [{ provide: MatPaginatorIntl, useClass: SpanishPaginatorIntl }],
+  template: `
+    <div>
+      <h1 mat-dialog-title cdkDrag cdkDragRootElement=".cdk-overlay-pane" cdkDragHandle class="text-bg-dark dialog-header">
+        <div class="d-flex align-items-center gap-2">
+          <mat-icon style="color: white;">assignment_returned</mat-icon>
+          <span>IMPORTAR ORDEN DE PEDIDO</span>
+        </div>
+        <button mat-icon-button mat-dialog-close type="button">
+          <mat-icon style="color: white;">close</mat-icon>
+        </button>
+      </h1>
+
+      <div class="px-3 py-2 bg-light border-bottom">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+          <mat-label>Buscar orden de pedido por número, proveedor u observación...</mat-label>
+          <input matInput (keyup)="buscar(txtBusqueda.value)" #txtBusqueda />
+          <mat-icon matSuffix class="text-primary">search</mat-icon>
+        </mat-form-field>
+      </div>
+
+      <mat-dialog-content class="mat-typography p-0">
+        <div class="table-responsive">
+          <table mat-table [dataSource]="dataSource" class="w-100">
+            <ng-container matColumnDef="select">
+              <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 120px;">Acción</th>
+              <td mat-cell *matCellDef="let row" class="text-center">
+                <button
+                  mat-raised-button
+                  type="button"
+                  (click)="seleccionar(row)"
+                  [class.bg-success]="row.id === pedidoActualId"
+                  [class.bg-primary]="row.id !== pedidoActualId"
+                  class="text-white btn-sm"
+                >
+                  <mat-icon style="font-size: 16px; width: 16px; height: 16px;">
+                    {{ row.id === pedidoActualId ? 'check_circle' : 'download' }}
+                  </mat-icon>
+                  <span>{{ row.id === pedidoActualId ? 'Importado' : 'Importar' }}</span>
+                </button>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="nro_documento">
+              <th mat-header-cell *matHeaderCellDef>Nro. Pedido</th>
+              <td mat-cell *matCellDef="let row" class="fw-bold">{{ row.nro_documento }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="proveedor_nombre">
+              <th mat-header-cell *matHeaderCellDef>Proveedor</th>
+              <td mat-cell *matCellDef="let row" class="fw-semibold">{{ row.proveedor_nombre }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="fecha">
+              <th mat-header-cell *matHeaderCellDef>Fecha</th>
+              <td mat-cell *matCellDef="let row">{{ row.fecha | date:'dd/MM/yyyy' }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="total_items">
+              <th mat-header-cell *matHeaderCellDef class="text-center">Ítems</th>
+              <td mat-cell *matCellDef="let row" class="text-center">
+                <span class="badge bg-secondary">{{ row.total_items || row.detalles?.length || 0 }}</span>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="total_estimado">
+              <th mat-header-cell *matHeaderCellDef class="text-end">Total Est. (Bs.)</th>
+              <td mat-cell *matCellDef="let row" class="text-end fw-bold">{{ row.total_estimado | number:'1.2-2' }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="detalle">
+              <th mat-header-cell *matHeaderCellDef>Observación</th>
+              <td mat-cell *matCellDef="let row">{{ row.detalle || '-' }}</td>
+            </ng-container>
+
+            <tr *matNoDataRow>
+              <td colspan="7" class="text-center py-4 text-muted">
+                No hay órdenes de pedido pendientes disponibles para importar
+              </td>
+            </tr>
+
+            <tr mat-header-row *matHeaderRowDef="displayedColumns" class="bg-dark text-white"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+          </table>
+        </div>
+        <mat-paginator [pageSizeOptions]="[5, 10, 20]" [pageSize]="10" showFirstLastButtons class="bg-light"></mat-paginator>
+      </mat-dialog-content>
+
+      <mat-dialog-actions class="d-flex justify-content-end bg-light">
+        <button mat-raised-button mat-dialog-close type="button" class="bg-primary text-white">Cerrar</button>
+      </mat-dialog-actions>
+    </div>
+  `
+})
+export class AlmacenSeleccionarPedidoModalComponent implements AfterViewInit {
+  displayedColumns: string[] = ['select', 'nro_documento', 'proveedor_nombre', 'fecha', 'total_items', 'total_estimado', 'detalle'];
+  dataSource: MatTableDataSource<InvPedidoModel>;
+  pedidoActualId: number | null = null;
+  @ViewChild(MatPaginator) paginator!: MatPaginator;
+
+  constructor(
+    public dialogRef: MatDialogRef<AlmacenSeleccionarPedidoModalComponent>,
+    @Inject(MAT_DIALOG_DATA) public data: { pedidos: InvPedidoModel[]; pedidoActualId?: number | null }
+  ) {
+    this.dataSource = new MatTableDataSource<InvPedidoModel>(data.pedidos || []);
+    this.pedidoActualId = data.pedidoActualId || null;
+  }
+
+  ngAfterViewInit(): void {
+    this.dataSource.paginator = this.paginator;
+  }
+
+  buscar(filtro: string): void {
+    this.dataSource.filter = (filtro || '').trim().toLowerCase();
+  }
+
+  seleccionar(pedido: InvPedidoModel): void {
+    this.dialogRef.close(pedido);
+  }
+}
+
+// ============================================================================
 // DIALOG FORM: COMPRA DE ALMACÉN (CABECERA Y DETALLE)
 // ============================================================================
 @Component({
@@ -567,8 +706,34 @@ export class AlmacenSeleccionarProductoModalComponent implements AfterViewInit {
         </div>
 
         <div class="bg-light border rounded p-2 mt-2 mb-2">
-          <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
-            <span class="fw-bold text-dark" style="font-size: 13px;">Detalle de Productos Comprados</span>
+          <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="fw-bold text-dark" style="font-size: 13px;">Detalle de Productos Comprados</span>
+              @if (compra.pedido_nro_documento) {
+                <span class="badge bg-info text-dark d-inline-flex align-items-center gap-1">
+                  <mat-icon style="font-size: 14px; width: 14px; height: 14px;">link</mat-icon>
+                  Pedido: {{ compra.pedido_nro_documento }}
+                  <button
+                    type="button"
+                    class="btn-close"
+                    style="font-size: 9px;"
+                    matTooltip="Desvincular orden de pedido"
+                    (click)="desvincularPedido()"
+                  ></button>
+                </span>
+              }
+            </div>
+
+            <button
+              mat-stroked-button
+              type="button"
+              color="primary"
+              (click)="abrirModalImportarPedido()"
+              matTooltip="Cargar productos desde una Orden de Pedido (podrá ajustar cantidades, precios o agregar más productos)"
+            >
+              <mat-icon>assignment_returned</mat-icon>
+              Importar Orden de Pedido
+            </button>
           </div>
 
           <div class="row g-2 align-items-center">
@@ -692,6 +857,7 @@ export class AlmacenCompraFormComponent {
   compra: InvCompraModel;
   proveedores: InvProveedorModel[] = [];
   productos: InvProductoModel[] = [];
+  pedidos: InvPedidoModel[] = [];
 
   nuevoProductoId = 0;
   nuevoProductoTexto = '';
@@ -700,7 +866,13 @@ export class AlmacenCompraFormComponent {
 
   constructor(
     public dialogRef: MatDialogRef<AlmacenCompraFormComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: { compra: InvCompraModel; proveedores: InvProveedorModel[]; productos: InvProductoModel[] },
+    @Inject(MAT_DIALOG_DATA)
+    public data: {
+      compra: InvCompraModel;
+      proveedores: InvProveedorModel[];
+      productos: InvProductoModel[];
+      pedidos?: InvPedidoModel[];
+    },
     private almacenService: AlmacenService,
     private alertService: AlertService
   ) {
@@ -711,6 +883,7 @@ export class AlmacenCompraFormComponent {
     };
     this.proveedores = [...(data.proveedores || [])];
     this.productos = [...(data.productos || [])];
+    this.pedidos = [...(data.pedidos || [])];
 
     if (!this.compra.proveedor_id && this.proveedores.length > 0 && this.proveedores[0].id) {
       this.compra.proveedor_id = this.proveedores[0].id;
@@ -718,6 +891,72 @@ export class AlmacenCompraFormComponent {
     if (this.productos.length > 0 && this.productos[0].id) {
       this.onProductoChange(this.productos[0].id);
     }
+  }
+
+  abrirModalImportarPedido(): void {
+    const pedidosPendientes = this.pedidos.filter(
+      p => Number(p.estado_pedido_id || 1) === 1 || Number(p.id) === Number(this.compra.pedido_id)
+    );
+
+    const selRef = this.dialog.open(AlmacenSeleccionarPedidoModalComponent, {
+      data: {
+        pedidos: pedidosPendientes,
+        pedidoActualId: this.compra.pedido_id || null
+      },
+      width: '98vw',
+      maxWidth: '920px'
+    });
+
+    selRef.afterClosed().subscribe((pedido: InvPedidoModel | undefined) => {
+      if (!pedido || !pedido.id) return;
+
+      this.compra.pedido_id = pedido.id;
+      this.compra.pedido_nro_documento = pedido.nro_documento || `PED-${pedido.id}`;
+
+      if (pedido.proveedor_id) {
+        this.compra.proveedor_id = pedido.proveedor_id;
+        this.compra.proveedor_nombre = pedido.proveedor_nombre || '';
+      }
+
+      if (!this.compra.observacion?.trim()) {
+        this.compra.observacion = `Importado de ${this.compra.pedido_nro_documento}` + (pedido.detalle ? ` - ${pedido.detalle}` : '');
+      }
+
+      const itemsPedido = pedido.detalles || [];
+      for (const itemPed of itemsPedido) {
+        const prodCat = this.productos.find(x => Number(x.id) === Number(itemPed.producto_id));
+        const cant = Math.max(0.001, Number(itemPed.cantidad || 1));
+        const costo = Math.max(0, Number(itemPed.pu_referencial ?? prodCat?.costo_referencial ?? 0));
+
+        const existente = this.compra.detalles.find(d => Number(d.producto_id) === Number(itemPed.producto_id));
+        if (existente) {
+          existente.cantidad = cant;
+          existente.costo_unitario = costo;
+          existente.subtotal = Number((cant * costo).toFixed(4));
+        } else {
+          this.compra.detalles.push({
+            producto_id: itemPed.producto_id,
+            producto_sku: itemPed.producto_sku || prodCat?.sku || '',
+            producto_nombre: itemPed.producto_nombre || prodCat?.nombre || '',
+            unidad_medida: itemPed.unidad_medida || prodCat?.unidad_medida || 'UND',
+            cantidad: cant,
+            costo_unitario: costo,
+            subtotal: Number((cant * costo).toFixed(4))
+          });
+        }
+      }
+
+      this.calcularTotal();
+      this.alertService.show(
+        `Orden ${this.compra.pedido_nro_documento} importada. Puede ajustar cantidades, costos o adicionar más productos.`,
+        { duration: 4000, type: 'success' }
+      );
+    });
+  }
+
+  desvincularPedido(): void {
+    this.compra.pedido_id = null;
+    this.compra.pedido_nro_documento = null;
   }
 
   abrirModalNuevoProveedor(): void {
@@ -911,6 +1150,7 @@ export class AlmacenComprasComponent implements AfterViewInit {
   compra!: InvCompraModel;
   proveedores: InvProveedorModel[] = [];
   productos: InvProductoModel[] = [];
+  pedidos: InvPedidoModel[] = [];
   buttonEnabled = false;
 
   displayedColumns: string[] = [
@@ -941,11 +1181,13 @@ export class AlmacenComprasComponent implements AfterViewInit {
     forkJoin({
       compras: this.almacenService.listarCompras(),
       proveedores: this.almacenService.listarProveedores(),
-      productos: this.almacenService.listarProductos()
+      productos: this.almacenService.listarProductos(),
+      pedidos: this.almacenService.listarPedidos()
     }).subscribe({
       next: res => {
         this.proveedores = res.proveedores || [];
         this.productos = res.productos || [];
+        this.pedidos = res.pedidos || [];
         this.actualizarDataSource(res.compras || []);
         this.buttonEnabled = true;
       }
@@ -981,7 +1223,7 @@ export class AlmacenComprasComponent implements AfterViewInit {
       detalles: []
     };
     const dialogRef = this.dialog.open(AlmacenCompraFormComponent, {
-      data: { compra: nueva, proveedores: this.proveedores, productos: this.productos },
+      data: { compra: nueva, proveedores: this.proveedores, productos: this.productos, pedidos: this.pedidos },
       width: '98vw',
       maxWidth: '980px',
       disableClose: true
@@ -994,6 +1236,8 @@ export class AlmacenComprasComponent implements AfterViewInit {
       if (result.res?.correcto) {
         const data = JSON.parse(result.res.dato);
         this.actualizarDataSource(data.compras);
+        this.almacenService.listarPedidos().subscribe(peds => (this.pedidos = peds || []));
+        this.almacenService.listarProductos().subscribe(prods => (this.productos = prods || []));
         this.alertService.show('Compra registrada correctamente', { duration: 3000, type: 'success' });
       }
     });
@@ -1002,7 +1246,7 @@ export class AlmacenComprasComponent implements AfterViewInit {
   mostrarEditar(a: InvCompraModel): void {
     this.compra = { ...a };
     const dialogRef = this.dialog.open(AlmacenCompraFormComponent, {
-      data: { compra: this.compra, proveedores: this.proveedores, productos: this.productos },
+      data: { compra: this.compra, proveedores: this.proveedores, productos: this.productos, pedidos: this.pedidos },
       width: '98vw',
       maxWidth: '980px',
       disableClose: true
@@ -1016,6 +1260,8 @@ export class AlmacenComprasComponent implements AfterViewInit {
         if (result.res?.correcto) {
           const data = JSON.parse(result.res.dato);
           this.actualizarDataSource(data.compras);
+          this.almacenService.listarPedidos().subscribe(peds => (this.pedidos = peds || []));
+          this.almacenService.listarProductos().subscribe(prods => (this.productos = prods || []));
           this.alertService.show('Compra actualizada correctamente', { duration: 3000, type: 'success' });
         }
       }
@@ -1039,6 +1285,9 @@ export class AlmacenComprasComponent implements AfterViewInit {
             if (res.correcto) {
               const data = JSON.parse(res.dato);
               this.actualizarDataSource(data.compras);
+              this.almacenService.listarPedidos().subscribe(peds => (this.pedidos = peds || []));
+              this.almacenService.listarProductos().subscribe(prods => (this.productos = prods || []));
+              this.alertService.show('Compra eliminada correctamente', { duration: 3000, type: 'success' });
             } else {
               this.cambiarfondoFila('');
               this.alertService.show(res.mensaje || 'No se pudo anular la compra', { duration: 4500, type: 'info' });
