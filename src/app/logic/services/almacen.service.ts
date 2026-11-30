@@ -142,6 +142,10 @@ export class AlmacenService {
     return this.http.delete<RespuestaRequest<any>>(`${this.URL_API}/compras/${id}`);
   }
 
+  obtenerVoucherCompra(id: number): Observable<string> {
+    return this.http.get<string>(`${this.URL_API}/compras/${id}/voucher`);
+  }
+
   // Inventario y Kardex
   listarInventario(categoriaId?: number | null, soloAlertas: boolean = false): Observable<InvConsolidadoResponse> {
     let params = new HttpParams();

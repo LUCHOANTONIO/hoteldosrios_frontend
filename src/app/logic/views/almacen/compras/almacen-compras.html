@@ -57,6 +57,15 @@
             <td mat-cell *matCellDef="let x">
               <button
                 mat-icon-button
+                (click)="verDocumentoPdf(x)"
+                class="text-danger"
+                matTooltip="Ver Comprobante de Compra (PDF)"
+              >
+                <mat-icon>picture_as_pdf</mat-icon>
+              </button>
+
+              <button
+                mat-icon-button
                 (click)="mostrarEditar(x)"
                 class="text-primary"
                 matTooltip="Editar Compra"

@@ -21,6 +21,7 @@ import moment from 'moment';
 
 import { SpanishPaginatorIntl } from '../../../../base/utils/spanish-paginator-intl';
 import { ConfirmarEliminarComponent } from '../../../../base/shared/views/confirmar-eliminar/confirmar-eliminar';
+import { PdfViewerComponent } from '../../../shared/views/pdf-viewer/pdf-viewer';
 import { BotonGuardarDirective } from '../../../../base/shared/directives/boton-guardar.directive';
 import { PreventEnterSubmitDirective } from '../../../../base/shared/directives/prevent-enter-submit.directive';
 import { AlertService } from '../../../../base/services/local/alert.service';
@@ -574,7 +575,7 @@ export class AlmacenSeleccionarProductoModalComponent implements AfterViewInit {
 
             <tr *matNoDataRow>
               <td colspan="7" class="text-center py-4 text-muted">
-                No hay órdenes de pedido pendientes disponibles para importar
+                No hay órdenes de pedido con estado Recibido disponibles para importar
               </td>
             </tr>
 
@@ -728,10 +729,15 @@ export class AlmacenSeleccionarPedidoModalComponent implements AfterViewInit {
               mat-stroked-button
               type="button"
               color="primary"
+              [disabled]="cargandoPedidos"
               (click)="abrirModalImportarPedido()"
               matTooltip="Cargar productos desde una Orden de Pedido (podrá ajustar cantidades, precios o agregar más productos)"
             >
-              <mat-icon>assignment_returned</mat-icon>
+              @if (cargandoPedidos) {
+                <mat-icon><mat-spinner diameter="18"></mat-spinner></mat-icon>
+              } @else {
+                <mat-icon>assignment_returned</mat-icon>
+              }
               Importar Orden de Pedido
             </button>
           </div>
@@ -863,6 +869,7 @@ export class AlmacenCompraFormComponent {
   nuevoProductoTexto = '';
   nuevaCantidad = 1;
   nuevoCosto = 0;
+  cargandoPedidos = false;
 
   constructor(
     public dialogRef: MatDialogRef<AlmacenCompraFormComponent>,
@@ -894,63 +901,77 @@ export class AlmacenCompraFormComponent {
   }
 
   abrirModalImportarPedido(): void {
-    const pedidosPendientes = this.pedidos.filter(
-      p => Number(p.estado_pedido_id || 1) === 1 || Number(p.id) === Number(this.compra.pedido_id)
-    );
+    if (this.cargandoPedidos) return;
+    this.cargandoPedidos = true;
+    this.almacenService.listarPedidos().subscribe({
+      next: listaPedidos => {
+        this.cargandoPedidos = false;
+        this.pedidos = listaPedidos || [];
+        const pedidosRecibidos = this.pedidos.filter(
+          p =>
+            (Number(p.estado_pedido_id) === 2 && !p.compra_id) ||
+            Number(p.id) === Number(this.compra.pedido_id)
+        );
 
-    const selRef = this.dialog.open(AlmacenSeleccionarPedidoModalComponent, {
-      data: {
-        pedidos: pedidosPendientes,
-        pedidoActualId: this.compra.pedido_id || null
+        const selRef = this.dialog.open(AlmacenSeleccionarPedidoModalComponent, {
+          data: {
+            pedidos: pedidosRecibidos,
+            pedidoActualId: this.compra.pedido_id || null
+          },
+          width: '98vw',
+          maxWidth: '920px'
+        });
+
+        selRef.afterClosed().subscribe((pedido: InvPedidoModel | undefined) => {
+          if (!pedido || !pedido.id) return;
+
+          this.compra.pedido_id = pedido.id;
+          this.compra.pedido_nro_documento = pedido.nro_documento || `PED-${pedido.id}`;
+
+          if (pedido.proveedor_id) {
+            this.compra.proveedor_id = pedido.proveedor_id;
+            this.compra.proveedor_nombre = pedido.proveedor_nombre || '';
+          }
+
+          if (!this.compra.observacion?.trim()) {
+            this.compra.observacion = `Importado de ${this.compra.pedido_nro_documento}` + (pedido.detalle ? ` - ${pedido.detalle}` : '');
+          }
+
+          const itemsPedido = pedido.detalles || [];
+          for (const itemPed of itemsPedido) {
+            const prodCat = this.productos.find(x => Number(x.id) === Number(itemPed.producto_id));
+            const cant = Math.max(0.001, Number(itemPed.cantidad || 1));
+            const costo = Math.max(0, Number(itemPed.pu_referencial ?? prodCat?.costo_referencial ?? 0));
+
+            const existente = this.compra.detalles.find(d => Number(d.producto_id) === Number(itemPed.producto_id));
+            if (existente) {
+              existente.cantidad = cant;
+              existente.costo_unitario = costo;
+              existente.subtotal = Number((cant * costo).toFixed(4));
+            } else {
+              this.compra.detalles.push({
+                producto_id: itemPed.producto_id,
+                producto_sku: itemPed.producto_sku || prodCat?.sku || '',
+                producto_nombre: itemPed.producto_nombre || prodCat?.nombre || '',
+                unidad_medida: itemPed.unidad_medida || prodCat?.unidad_medida || 'UND',
+                cantidad: cant,
+                costo_unitario: costo,
+                subtotal: Number((cant * costo).toFixed(4))
+              });
+            }
+          }
+
+          this.calcularTotal();
+          this.alertService.show(
+            `Orden ${this.compra.pedido_nro_documento} importada. Puede ajustar cantidades, costos o adicionar más productos.`,
+            { duration: 4000, type: 'success' }
+          );
+        });
       },
-      width: '98vw',
-      maxWidth: '920px'
-    });
-
-    selRef.afterClosed().subscribe((pedido: InvPedidoModel | undefined) => {
-      if (!pedido || !pedido.id) return;
-
-      this.compra.pedido_id = pedido.id;
-      this.compra.pedido_nro_documento = pedido.nro_documento || `PED-${pedido.id}`;
-
-      if (pedido.proveedor_id) {
-        this.compra.proveedor_id = pedido.proveedor_id;
-        this.compra.proveedor_nombre = pedido.proveedor_nombre || '';
+      error: () => {
+        this.cargandoPedidos = false;
+        this.alertService.show('Error al cargar los pedidos recibidos', { duration: 3500, type: 'error' });
       }
-
-      if (!this.compra.observacion?.trim()) {
-        this.compra.observacion = `Importado de ${this.compra.pedido_nro_documento}` + (pedido.detalle ? ` - ${pedido.detalle}` : '');
-      }
-
-      const itemsPedido = pedido.detalles || [];
-      for (const itemPed of itemsPedido) {
-        const prodCat = this.productos.find(x => Number(x.id) === Number(itemPed.producto_id));
-        const cant = Math.max(0.001, Number(itemPed.cantidad || 1));
-        const costo = Math.max(0, Number(itemPed.pu_referencial ?? prodCat?.costo_referencial ?? 0));
-
-        const existente = this.compra.detalles.find(d => Number(d.producto_id) === Number(itemPed.producto_id));
-        if (existente) {
-          existente.cantidad = cant;
-          existente.costo_unitario = costo;
-          existente.subtotal = Number((cant * costo).toFixed(4));
-        } else {
-          this.compra.detalles.push({
-            producto_id: itemPed.producto_id,
-            producto_sku: itemPed.producto_sku || prodCat?.sku || '',
-            producto_nombre: itemPed.producto_nombre || prodCat?.nombre || '',
-            unidad_medida: itemPed.unidad_medida || prodCat?.unidad_medida || 'UND',
-            cantidad: cant,
-            costo_unitario: costo,
-            subtotal: Number((cant * costo).toFixed(4))
-          });
-        }
-      }
-
-      this.calcularTotal();
-      this.alertService.show(
-        `Orden ${this.compra.pedido_nro_documento} importada. Puede ajustar cantidades, costos o adicionar más productos.`,
-        { duration: 4000, type: 'success' }
-      );
     });
   }
 
@@ -1306,6 +1327,31 @@ export class AlmacenComprasComponent implements AfterViewInit {
 
   busqueda(textoBusqueda: string): void {
     this.dataSource.filter = (textoBusqueda || '').trim().toLowerCase();
+  }
+
+  verDocumentoPdf(item: InvCompraModel): void {
+    if (!item.id) return;
+    this.almacenService.obtenerVoucherCompra(item.id).subscribe({
+      next: (pdfBase64: string) => {
+        if (pdfBase64) {
+          this.dialog.open(PdfViewerComponent, {
+            width: '92vw',
+            maxWidth: '1200px',
+            height: '92vh',
+            panelClass: 'pdf-viewer-dialog',
+            data: {
+              pdf_base64: pdfBase64,
+              titulo_documento: `Comprobante de Compra #${item.nro_documento || item.id}`
+            }
+          });
+        } else {
+          this.alertService.show('No se pudo generar el documento PDF', { duration: 3000, type: 'warning' });
+        }
+      },
+      error: () => {
+        this.alertService.show('Error al obtener el Comprobante de Compra en PDF', { duration: 3000, type: 'error' });
+      }
+    });
   }
 
   private cambiarfondoFila(color: string): void {
