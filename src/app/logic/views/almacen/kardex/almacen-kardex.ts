@@ -20,10 +20,13 @@ import { forkJoin } from 'rxjs';
 import { SpanishPaginatorIntl } from '../../../../base/utils/spanish-paginator-intl';
 import { BotonGuardarDirective } from '../../../../base/shared/directives/boton-guardar.directive';
 import { AlertService } from '../../../../base/services/local/alert.service';
+import { PdfViewerComponent } from '../../../shared/views/pdf-viewer/pdf-viewer';
 import { AlmacenService } from '../../../services/almacen.service';
+import { AlmacenSeleccionarProductoModalComponent } from '../compras/almacen-compras';
 import {
   InvConsolidadoItemModel,
-  InvKardexRowModel
+  InvKardexRowModel,
+  InvProductoModel
 } from '../../../models/almacen.model';
 
 // ============================================================================
@@ -170,6 +173,7 @@ export class AlmacenMovimientoFormComponent {
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     MatTableModule,
     MatIconModule,
     MatPaginatorModule,
@@ -178,8 +182,11 @@ export class AlmacenMovimientoFormComponent {
     MatDividerModule,
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
+    MatOptionModule,
     MatCardModule,
-    MatTooltipModule
+    MatTooltipModule,
+    MatProgressSpinnerModule
   ],
   templateUrl: './almacen-kardex.html',
   styleUrl: './almacen-kardex.scss',
@@ -188,8 +195,12 @@ export class AlmacenMovimientoFormComponent {
 export class AlmacenKardexComponent implements AfterViewInit {
   readonly dialog = inject(MatDialog);
   kardexList: InvKardexRowModel[] = [];
-  productosInventario: InvConsolidadoItemModel[] = [];
-  buttonEnabled = false;
+  productos: InvProductoModel[] = [];
+  productoSeleccionadoId: number | null = null;
+  productoSeleccionadoTexto = 'Todos los productos';
+  cargandoFiltro = false;
+  cargandoPdf = false;
+  cargandoExcel = false;
 
   displayedColumns: string[] = [
     'codigo',
@@ -208,7 +219,10 @@ export class AlmacenKardexComponent implements AfterViewInit {
 
   @ViewChild(MatPaginator) paginator!: MatPaginator;
 
-  constructor(private almacenService: AlmacenService) {
+  constructor(
+    private almacenService: AlmacenService,
+    private alertService: AlertService
+  ) {
     this.cargarDatos();
   }
 
@@ -218,13 +232,53 @@ export class AlmacenKardexComponent implements AfterViewInit {
 
   cargarDatos(): void {
     forkJoin({
-      kardex: this.almacenService.listarKardex(),
-      inventario: this.almacenService.listarInventario(null, false)
+      kardex: this.almacenService.listarKardex(this.productoSeleccionadoId),
+      productos: this.almacenService.listarProductos()
     }).subscribe({
       next: res => {
+        this.productos = res.productos || [];
         this.actualizarDataSource(res.kardex || []);
-        this.productosInventario = res.inventario?.items || [];
-        this.buttonEnabled = true;
+      },
+      error: () => {
+        this.alertService.show('Error al cargar el historial de Kardex', { duration: 3500, type: 'error' });
+      }
+    });
+  }
+
+  abrirSelectorProducto(): void {
+    const selRef = this.dialog.open(AlmacenSeleccionarProductoModalComponent, {
+      data: {
+        productos: this.productos,
+        productoActualId: this.productoSeleccionadoId
+      },
+      width: '98vw',
+      maxWidth: '900px'
+    });
+
+    selRef.afterClosed().subscribe((prod: InvProductoModel | undefined) => {
+      if (prod?.id) {
+        this.productoSeleccionadoId = prod.id;
+        this.productoSeleccionadoTexto = `[${prod.sku}] ${prod.nombre}`;
+      }
+    });
+  }
+
+  limpiarProducto(): void {
+    this.productoSeleccionadoId = null;
+    this.productoSeleccionadoTexto = 'Todos los productos';
+  }
+
+  filtrarPorProducto(): void {
+    if (this.cargandoFiltro) return;
+    this.cargandoFiltro = true;
+    this.almacenService.listarKardex(this.productoSeleccionadoId).subscribe({
+      next: lista => {
+        this.cargandoFiltro = false;
+        this.actualizarDataSource(lista || []);
+      },
+      error: () => {
+        this.cargandoFiltro = false;
+        this.alertService.show('Error al filtrar el Kardex', { duration: 3500, type: 'error' });
       }
     });
   }
@@ -235,24 +289,69 @@ export class AlmacenKardexComponent implements AfterViewInit {
     this.dataSource.paginator = this.paginator;
   }
 
-  mostrarFormularioNuevo(): void {
-    const dialogRef = this.dialog.open(AlmacenMovimientoFormComponent, {
-      data: { productos: this.productosInventario },
-      width: '98vw',
-      maxWidth: '650px',
-      disableClose: true
-    });
-    dialogRef.afterClosed().subscribe(res => {
-      if (res?.correcto) {
-        const data = JSON.parse(res.dato);
-        if (data.kardex_list) {
-          this.actualizarDataSource(data.kardex_list);
+  mostrarVisorPdf(): void {
+    if (this.cargandoPdf) return;
+    this.cargandoPdf = true;
+    this.almacenService.exportarKardexPdf(this.productoSeleccionadoId).subscribe({
+      next: (pdfBase64: string) => {
+        this.cargandoPdf = false;
+        if (pdfBase64) {
+          const prod = this.productos.find(p => Number(p.id) === Number(this.productoSeleccionadoId));
+          const titulo = prod ? `Kardex: [${prod.sku}] ${prod.nombre}` : 'Reporte General de Kardex';
+          this.dialog.open(PdfViewerComponent, {
+            width: '92vw',
+            maxWidth: '1250px',
+            height: '90vh',
+            panelClass: 'pdf-viewer-dialog',
+            data: {
+              pdf_base64: pdfBase64,
+              titulo_documento: titulo
+            }
+          });
         } else {
-          this.cargarDatos();
+          this.alertService.show('No se pudo generar el reporte PDF de Kardex', { duration: 3000, type: 'warning' });
         }
-        if (data.inventario?.items) {
-          this.productosInventario = data.inventario.items;
+      },
+      error: () => {
+        this.cargandoPdf = false;
+        this.alertService.show('Error al generar el PDF de Kardex', { duration: 3500, type: 'error' });
+      }
+    });
+  }
+
+  exportarKardexExcel(): void {
+    if (this.cargandoExcel) return;
+    this.cargandoExcel = true;
+    this.almacenService.exportarKardexExcel(this.productoSeleccionadoId).subscribe({
+      next: (excelBase64: string) => {
+        this.cargandoExcel = false;
+        if (!excelBase64) {
+          this.alertService.show('No se pudo generar el archivo Excel', { duration: 3000, type: 'warning' });
+          return;
         }
+        const prod = this.productos.find(p => Number(p.id) === Number(this.productoSeleccionadoId));
+        const nombreArchivo = prod ? `kardex_${prod.sku}.xlsx` : 'reporte_kardex.xlsx';
+
+        const byteCharacters = atob(excelBase64);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        });
+
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nombreArchivo;
+        a.click();
+        window.URL.revokeObjectURL(url);
+      },
+      error: () => {
+        this.cargandoExcel = false;
+        this.alertService.show('Error al exportar el Kardex a Excel', { duration: 3500, type: 'error' });
       }
     });
   }

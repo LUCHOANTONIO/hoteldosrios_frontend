@@ -1,36 +1,108 @@
 <mat-card class="my-1" appearance="outlined">
-  <mat-card-header class="bg-light my-1" style="padding: 5px; display: flex; align-items: center;">
-    <div style="display: flex; align-items: center; gap: 10px; flex: 1;">
+  <mat-card-header class="bg-light my-1" style="padding: 8px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+    <mat-card-title class="text-bg-white pt-1 mb-0" style="font-size: 18px; font-weight: bold;">
+      KARDEX
+    </mat-card-title>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; justify-content: flex-end;">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" style="flex: 1 1 460px; min-width: 320px; max-width: 650px;">
+        <mat-label>Producto</mat-label>
+        <input
+          matInput
+          readonly
+          [value]="productoSeleccionadoTexto"
+          placeholder="Todos los productos"
+          (click)="abrirSelectorProducto()"
+          style="cursor: pointer;"
+        />
+        @if (productoSeleccionadoId) {
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            class="text-secondary"
+            matTooltip="Limpiar selección (Ver todos)"
+            (click)="$event.stopPropagation(); limpiarProducto()"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          class="text-primary"
+          matTooltip="Buscar producto en catálogo"
+          (click)="$event.stopPropagation(); abrirSelectorProducto()"
+        >
+          <mat-icon>search</mat-icon>
+        </button>
+      </mat-form-field>
+
       <button
-        mat-icon-button
-        (click)="mostrarFormularioNuevo()"
-        [class.bg-success]="buttonEnabled"
-        [class.text-black]="buttonEnabled"
-        [disabled]="!buttonEnabled"
-        matTooltip="Registrar Movimiento"
+        mat-raised-button
+        type="button"
+        class="bg-primary text-white"
+        [disabled]="cargandoFiltro"
+        (click)="filtrarPorProducto()"
+        matTooltip="Consultar historial de Kardex"
       >
-        <mat-icon>add</mat-icon>
+        @if (cargandoFiltro) {
+          <mat-icon><mat-spinner diameter="18"></mat-spinner></mat-icon>
+        } @else {
+          <mat-icon>filter_alt</mat-icon>
+        }
+        Filtrar
       </button>
 
-      <mat-card-title class="text-bg-white pt-1" style="font-size: 18px; font-weight: bold;">
-        KARDEX
-      </mat-card-title>
+      <button
+        mat-raised-button
+        type="button"
+        class="bg-danger text-white"
+        [disabled]="cargandoPdf"
+        (click)="mostrarVisorPdf()"
+        matTooltip="Ver y exportar Kardex en PDF"
+      >
+        @if (cargandoPdf) {
+          <mat-icon><mat-spinner diameter="18"></mat-spinner></mat-icon>
+        } @else {
+          <mat-icon>picture_as_pdf</mat-icon>
+        }
+        Pdf
+      </button>
+
+      <button
+        mat-raised-button
+        type="button"
+        class="bg-success text-black"
+        [disabled]="cargandoExcel"
+        (click)="exportarKardexExcel()"
+        matTooltip="Descargar Kardex en Excel"
+      >
+        @if (cargandoExcel) {
+          <mat-icon><mat-spinner diameter="18"></mat-spinner></mat-icon>
+        } @else {
+          <mat-icon>table_chart</mat-icon>
+        }
+        Excel
+      </button>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" style="min-width: 210px;">
+        <mat-label class="text-bg-light" style="font-size: 14px;">Texto búsqueda</mat-label>
+        <input
+          matInput
+          type="search"
+          class="text-bg-light"
+          placeholder=""
+          (keyup)="busqueda(txtBusqueda.value)"
+          (keydown.enter)="busqueda(txtBusqueda.value)"
+          #txtBusqueda
+        />
+        <button mat-icon-button matSuffix class="text-info" (click)="busqueda(txtBusqueda.value)" style="padding: 0;">
+          <mat-icon>search</mat-icon>
+        </button>
+      </mat-form-field>
     </div>
-
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" style="margin-left: auto;">
-      <mat-label class="text-bg-light" style="font-size: 14px;">Texto búsqueda</mat-label>
-      <input
-        matInput
-        type="search"
-        class="text-bg-light"
-        placeholder=""
-        (keydown.enter)="busqueda(txtBusqueda.value)"
-        #txtBusqueda
-      />
-      <button mat-icon-button matSuffix class="text-info" (click)="busqueda(txtBusqueda.value)" style="padding: 0;">
-        <mat-icon>search</mat-icon>
-      </button>
-    </mat-form-field>
   </mat-card-header>
 
   <mat-card-content class="bg-white p-0">

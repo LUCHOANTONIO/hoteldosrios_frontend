@@ -147,7 +147,11 @@ export class AlmacenService {
   }
 
   // Inventario y Kardex
-  listarInventario(categoriaId?: number | null, soloAlertas: boolean = false): Observable<InvConsolidadoResponse> {
+  listarInventario(
+    categoriaId?: number | null,
+    soloAlertas: boolean = false,
+    productoId?: number | null
+  ): Observable<InvConsolidadoResponse> {
     let params = new HttpParams();
     if (categoriaId) {
       params = params.set('categoria_id', String(categoriaId));
@@ -155,11 +159,46 @@ export class AlmacenService {
     if (soloAlertas) {
       params = params.set('solo_alertas', 'true');
     }
+    if (productoId) {
+      params = params.set('producto_id', String(productoId));
+    }
     return this.http.get<InvConsolidadoResponse>(`${this.URL_API}/inventario`, { params });
   }
 
-  listarKardex(): Observable<InvKardexRowModel[]> {
-    return this.http.get<InvKardexRowModel[]>(`${this.URL_API}/kardex`);
+  exportarInventarioPdf(productoId?: number | null): Observable<string> {
+    let params = new HttpParams();
+    if (productoId) {
+      params = params.set('producto_id', String(productoId));
+    }
+    return this.http.get<string>(`${this.URL_API}/inventario/export_pdf`, { params });
+  }
+
+  exportarInventarioExcel(productoId?: number | null): Observable<string> {
+    return this.http.post<string>(`${this.URL_API}/inventario/export_excel`, {
+      producto_id: productoId || null
+    });
+  }
+
+  listarKardex(productoId?: number | null): Observable<InvKardexRowModel[]> {
+    let params = new HttpParams();
+    if (productoId) {
+      params = params.set('producto_id', String(productoId));
+    }
+    return this.http.get<InvKardexRowModel[]>(`${this.URL_API}/kardex`, { params });
+  }
+
+  exportarKardexPdf(productoId?: number | null): Observable<string> {
+    let params = new HttpParams();
+    if (productoId) {
+      params = params.set('producto_id', String(productoId));
+    }
+    return this.http.get<string>(`${this.URL_API}/kardex/export_pdf`, { params });
+  }
+
+  exportarKardexExcel(productoId?: number | null): Observable<string> {
+    return this.http.post<string>(`${this.URL_API}/kardex/export_excel`, {
+      producto_id: productoId || null
+    });
   }
 
   registrarMovimiento(payload: {
