@@ -91,10 +91,14 @@ export interface InvCompraModel {
   id?: number;
   nro_compra?: number;
   nro_documento?: string;
+  proveedor_id?: number;
   proveedor_nombre: string;
+  proveedor_telefono?: string;
+  proveedor_representante?: string;
   fecha: string;
   observacion?: string;
   total?: number;
+  total_items?: number;
   detalles: InvDetalleCompraModel[];
 }
 

@@ -22,9 +22,326 @@ import moment from 'moment';
 import { SpanishPaginatorIntl } from '../../../../base/utils/spanish-paginator-intl';
 import { ConfirmarEliminarComponent } from '../../../../base/shared/views/confirmar-eliminar/confirmar-eliminar';
 import { BotonGuardarDirective } from '../../../../base/shared/directives/boton-guardar.directive';
+import { PreventEnterSubmitDirective } from '../../../../base/shared/directives/prevent-enter-submit.directive';
 import { AlertService } from '../../../../base/services/local/alert.service';
 import { AlmacenService } from '../../../services/almacen.service';
-import { InvCompraModel, InvProductoModel } from '../../../models/almacen.model';
+import { InvCompraModel, InvDetalleCompraModel, InvProductoModel, InvProveedorModel } from '../../../models/almacen.model';
+
+// ============================================================================
+// DIALOG FORM: ALTA / EDICIÓN DE PROVEEDOR (inv_proveedor)
+// ============================================================================
+@Component({
+  selector: 'app-almacen-proveedor-form',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    BotonGuardarDirective,
+    PreventEnterSubmitDirective,
+    CdkDrag,
+    CdkDragHandle
+  ],
+  template: `
+    <form autocomplete="off" (ngSubmit)="submit(f)" #f="ngForm" appPreventEnterSubmit>
+      <h1 mat-dialog-title cdkDrag cdkDragRootElement=".cdk-overlay-pane" cdkDragHandle class="text-bg-dark dialog-header">
+        {{ proveedor.id ? 'EDITAR PROVEEDOR' : 'NUEVO PROVEEDOR' }}
+        <button mat-icon-button mat-dialog-close type="button">
+          <mat-icon style="color:white">close</mat-icon>
+        </button>
+      </h1>
+
+      <mat-dialog-content class="mat-typography px-3 pt-2">
+        <div class="row g-2">
+          <div class="col-12">
+            <mat-form-field class="w-100">
+              <mat-label>Razón Social / Nombre del Proveedor</mat-label>
+              <input matInput [(ngModel)]="proveedor.descripcion" name="descripcion" maxlength="100" required />
+            </mat-form-field>
+          </div>
+
+          <div class="col-12 col-md-6">
+            <mat-form-field class="w-100">
+              <mat-label>Representante / Contacto</mat-label>
+              <input matInput [(ngModel)]="proveedor.representante" name="representante" maxlength="100" />
+            </mat-form-field>
+          </div>
+
+          <div class="col-12 col-md-6">
+            <mat-form-field class="w-100">
+              <mat-label>Teléfono / Celular</mat-label>
+              <input matInput [(ngModel)]="proveedor.telefono" name="telefono" maxlength="100" />
+            </mat-form-field>
+          </div>
+
+          <div class="col-12 col-md-6">
+            <mat-form-field class="w-100">
+              <mat-label>Correo Electrónico</mat-label>
+              <input matInput type="email" [(ngModel)]="proveedor.email" name="email" maxlength="150" />
+            </mat-form-field>
+          </div>
+
+          <div class="col-12 col-md-6">
+            <mat-form-field class="w-100">
+              <mat-label>Dirección</mat-label>
+              <input matInput [(ngModel)]="proveedor.direccion" name="direccion" maxlength="100" />
+            </mat-form-field>
+          </div>
+        </div>
+      </mat-dialog-content>
+
+      <mat-dialog-actions class="d-flex justify-content-around bg-light">
+        <button mat-raised-button mat-dialog-close type="button" class="bg-primary text-white">Cancelar</button>
+        <button mat-raised-button type="submit" class="bg-success text-black" appBotonGuardar [form]="f">
+          <mat-icon class="d-none"><mat-spinner diameter="18"></mat-spinner></mat-icon>Guardar
+        </button>
+      </mat-dialog-actions>
+    </form>
+  `
+})
+export class AlmacenProveedorFormComponent {
+  @ViewChild(BotonGuardarDirective) botonGuardarDirectiva!: BotonGuardarDirective;
+  proveedor: InvProveedorModel;
+
+  constructor(
+    public dialogRef: MatDialogRef<AlmacenProveedorFormComponent>,
+    @Inject(MAT_DIALOG_DATA) public data: { proveedor?: InvProveedorModel },
+    private almacenService: AlmacenService,
+    private alertService: AlertService
+  ) {
+    this.proveedor = {
+      descripcion: '',
+      representante: '',
+      telefono: '',
+      email: '',
+      direccion: '',
+      ...(data?.proveedor || {})
+    };
+  }
+
+  submit(f: NgForm): void {
+    if (!f.valid || !this.proveedor.descripcion?.trim()) {
+      this.alertService.show('Ingrese la razón social o nombre del proveedor', { duration: 3000, type: 'info' });
+      return;
+    }
+
+    this.botonGuardarDirectiva.deshabilitarFormBoton();
+    const obs = this.proveedor.id
+      ? this.almacenService.actualizarProveedor(this.proveedor.id, this.proveedor)
+      : this.almacenService.crearProveedor(this.proveedor);
+
+    obs.subscribe({
+      next: res => {
+        if (res.correcto) {
+          this.dialogRef.close(res);
+        } else {
+          this.botonGuardarDirectiva.habilitarFormBoton();
+          this.alertService.show(res.mensaje || 'No se pudo guardar el proveedor', { duration: 3500, type: 'info' });
+        }
+      },
+      error: () => {
+        this.botonGuardarDirectiva.habilitarFormBoton();
+        this.alertService.show('Error al guardar el proveedor', { duration: 3500, type: 'error' });
+      }
+    });
+  }
+}
+
+// ============================================================================
+// MODAL CATÁLOGO DE PROVEEDORES (GESTIÓN COMPLETA inv_proveedor)
+// ============================================================================
+@Component({
+  selector: 'app-almacen-proveedores-catalogo-modal',
+  standalone: true,
+  imports: [
+    CommonModule,
+    MatDialogModule,
+    MatTableModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+    MatIconModule,
+    MatTooltipModule,
+    MatPaginatorModule,
+    CdkDrag,
+    CdkDragHandle
+  ],
+  providers: [{ provide: MatPaginatorIntl, useClass: SpanishPaginatorIntl }],
+  template: `
+    <div>
+      <h1 mat-dialog-title cdkDrag cdkDragRootElement=".cdk-overlay-pane" cdkDragHandle class="text-bg-dark dialog-header">
+        <div class="d-flex align-items-center gap-2">
+          <mat-icon style="color: white;">local_shipping</mat-icon>
+          <span>CATÁLOGO DE PROVEEDORES</span>
+        </div>
+        <button mat-icon-button (click)="cerrar()" type="button">
+          <mat-icon style="color: white;">close</mat-icon>
+        </button>
+      </h1>
+
+      <div class="px-3 py-2 bg-light border-bottom d-flex flex-wrap gap-2 align-items-center">
+        <button mat-raised-button type="button" class="bg-success text-black" (click)="nuevoProveedor()">
+          <mat-icon>add</mat-icon> Nuevo Proveedor
+        </button>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ms-auto" style="min-width: 260px;">
+          <mat-label>Buscar proveedor...</mat-label>
+          <input matInput (keyup)="buscar(txtProv.value)" #txtProv />
+          <mat-icon matSuffix class="text-primary">search</mat-icon>
+        </mat-form-field>
+      </div>
+
+      <mat-dialog-content class="mat-typography p-0">
+        <div class="table-responsive">
+          <table mat-table [dataSource]="dataSource" class="w-100">
+            <ng-container matColumnDef="actions">
+              <th mat-header-cell *matHeaderCellDef style="width: 110px;">Acciones</th>
+              <td mat-cell *matCellDef="let p">
+                <button mat-icon-button type="button" class="text-primary" matTooltip="Editar" (click)="editarProveedor(p)">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button mat-icon-button type="button" class="text-danger" matTooltip="Eliminar" (click)="eliminarProveedor(p)">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="descripcion">
+              <th mat-header-cell *matHeaderCellDef>Proveedor</th>
+              <td mat-cell *matCellDef="let p" class="fw-semibold">{{ p.descripcion }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="representante">
+              <th mat-header-cell *matHeaderCellDef>Representante</th>
+              <td mat-cell *matCellDef="let p">{{ p.representante || '-' }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="telefono">
+              <th mat-header-cell *matHeaderCellDef>Teléfono</th>
+              <td mat-cell *matCellDef="let p">{{ p.telefono || '-' }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="email">
+              <th mat-header-cell *matHeaderCellDef>Email</th>
+              <td mat-cell *matCellDef="let p">{{ p.email || '-' }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="direccion">
+              <th mat-header-cell *matHeaderCellDef>Dirección</th>
+              <td mat-cell *matCellDef="let p">{{ p.direccion || '-' }}</td>
+            </ng-container>
+
+            <tr *matNoDataRow>
+              <td colspan="6" class="text-center py-3">No hay proveedores registrados</td>
+            </tr>
+
+            <tr mat-header-row *matHeaderRowDef="displayedColumns" class="bg-dark text-white"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+          </table>
+        </div>
+        <mat-paginator [pageSizeOptions]="[5, 10, 20]" [pageSize]="10" showFirstLastButtons class="bg-light"></mat-paginator>
+      </mat-dialog-content>
+
+      <mat-dialog-actions class="d-flex justify-content-end bg-light">
+        <button mat-raised-button type="button" class="bg-primary text-white" (click)="cerrar()">Cerrar</button>
+      </mat-dialog-actions>
+    </div>
+  `
+})
+export class AlmacenProveedoresCatalogoModalComponent implements AfterViewInit {
+  readonly dialog = inject(MatDialog);
+  displayedColumns: string[] = ['actions', 'descripcion', 'representante', 'telefono', 'email', 'direccion'];
+  proveedores: InvProveedorModel[] = [];
+  dataSource = new MatTableDataSource<InvProveedorModel>([]);
+  @ViewChild(MatPaginator) paginator!: MatPaginator;
+
+  constructor(
+    public dialogRef: MatDialogRef<AlmacenProveedoresCatalogoModalComponent>,
+    @Inject(MAT_DIALOG_DATA) public data: { proveedores: InvProveedorModel[] },
+    private almacenService: AlmacenService,
+    private alertService: AlertService
+  ) {
+    this.actualizarLista(data.proveedores || []);
+  }
+
+  ngAfterViewInit(): void {
+    this.dataSource.paginator = this.paginator;
+  }
+
+  private actualizarLista(lista: InvProveedorModel[]): void {
+    this.proveedores = [...lista];
+    this.dataSource = new MatTableDataSource<InvProveedorModel>(this.proveedores);
+    if (this.paginator) {
+      this.dataSource.paginator = this.paginator;
+    }
+  }
+
+  buscar(filtro: string): void {
+    this.dataSource.filter = (filtro || '').trim().toLowerCase();
+  }
+
+  nuevoProveedor(): void {
+    const ref = this.dialog.open(AlmacenProveedorFormComponent, {
+      data: {},
+      width: '98vw',
+      maxWidth: '580px',
+      disableClose: true
+    });
+    ref.afterClosed().subscribe(res => {
+      if (res?.correcto) {
+        const dato = JSON.parse(res.dato);
+        this.actualizarLista(dato.proveedores || []);
+        this.alertService.show('Proveedor registrado correctamente', { duration: 3000, type: 'success' });
+      }
+    });
+  }
+
+  editarProveedor(p: InvProveedorModel): void {
+    const ref = this.dialog.open(AlmacenProveedorFormComponent, {
+      data: { proveedor: p },
+      width: '98vw',
+      maxWidth: '580px',
+      disableClose: true
+    });
+    ref.afterClosed().subscribe(res => {
+      if (res?.correcto) {
+        const dato = JSON.parse(res.dato);
+        this.actualizarLista(dato.proveedores || []);
+        this.alertService.show('Proveedor actualizado correctamente', { duration: 3000, type: 'success' });
+      }
+    });
+  }
+
+  eliminarProveedor(p: InvProveedorModel): void {
+    if (!p.id) return;
+    const ref = this.dialog.open(ConfirmarEliminarComponent, {
+      width: '250px',
+      data: p.id
+    });
+    ref.afterClosed().subscribe(confirmado => {
+      if (confirmado && p.id) {
+        this.almacenService.eliminarProveedor(p.id).subscribe({
+          next: res => {
+            if (res.correcto) {
+              const dato = JSON.parse(res.dato);
+              this.actualizarLista(dato.proveedores || []);
+            } else {
+              this.alertService.show(res.mensaje || 'No se pudo eliminar el proveedor', { duration: 3500, type: 'info' });
+            }
+          }
+        });
+      }
+    });
+  }
+
+  cerrar(): void {
+    this.dialogRef.close(this.proveedores);
+  }
+}
 
 // ============================================================================
 // MODAL CATÁLOGO: SELECCIONAR PRODUCTO PARA COMPRA
@@ -182,74 +499,115 @@ export class AlmacenSeleccionarProductoModalComponent implements AfterViewInit {
     MatDatepickerModule,
     MatProgressSpinnerModule,
     BotonGuardarDirective,
+    PreventEnterSubmitDirective,
     CdkDrag,
     CdkDragHandle
   ],
   template: `
-    <form autocomplete="off" (ngSubmit)="guardar()" #f="ngForm">
+    <form autocomplete="off" (ngSubmit)="guardar()" #f="ngForm" appPreventEnterSubmit>
       <h1 mat-dialog-title cdkDrag cdkDragRootElement=".cdk-overlay-pane" cdkDragHandle class="text-bg-dark dialog-header">
-        COMPRAS DE ALMACEN
+        {{ compra.id ? 'EDITAR COMPRA ' + (compra.nro_documento || '') : 'NUEVA COMPRA DE ALMACÉN' }}
         <button mat-icon-button mat-dialog-close type="button">
           <mat-icon style="color:white">close</mat-icon>
         </button>
       </h1>
 
-      <mat-dialog-content class="mat-typography px-2 pt-2">
-        <div class="row row-cols-1 row-cols-md-2">
-          <mat-form-field class="col">
-            <mat-label>Proveedor</mat-label>
-            <input matInput [(ngModel)]="compra.proveedor_nombre" name="proveedor_nombre" required />
-          </mat-form-field>
+      <mat-dialog-content class="mat-typography px-3 pt-2">
+        <div class="row g-2 align-items-center">
+          <div class="col-12 col-md-6">
+            <mat-form-field class="w-100" subscriptSizing="dynamic">
+              <mat-label>Proveedor</mat-label>
+              <mat-select [(ngModel)]="compra.proveedor_id" name="proveedor_id" required>
+                @for (prov of proveedores; track prov.id) {
+                  <mat-option [value]="prov.id">
+                    {{ prov.descripcion }}{{ prov.telefono ? ' (' + prov.telefono + ')' : '' }}
+                  </mat-option>
+                }
+              </mat-select>
+              <button
+                mat-icon-button
+                matSuffix
+                type="button"
+                color="primary"
+                matTooltip="Nuevo Proveedor"
+                (click)="$event.stopPropagation(); abrirModalNuevoProveedor()"
+              >
+                <mat-icon>add_circle_outline</mat-icon>
+              </button>
+              @if (compra.proveedor_id) {
+                <button
+                  mat-icon-button
+                  matSuffix
+                  type="button"
+                  class="text-secondary"
+                  matTooltip="Editar Proveedor Seleccionado"
+                  (click)="$event.stopPropagation(); abrirModalEditarProveedorActual()"
+                >
+                  <mat-icon>edit</mat-icon>
+                </button>
+              }
+            </mat-form-field>
+          </div>
 
-          <mat-form-field class="col">
-            <mat-label>Fecha de Compra</mat-label>
-            <input matInput [matDatepicker]="picker_fecha" [(ngModel)]="compra.fecha" name="fecha" (click)="picker_fecha.open()" required />
-            <mat-datepicker-toggle matIconSuffix [for]="picker_fecha"></mat-datepicker-toggle>
-            <mat-datepicker #picker_fecha></mat-datepicker>
-          </mat-form-field>
+          <div class="col-12 col-md-6">
+            <mat-form-field class="w-100" subscriptSizing="dynamic">
+              <mat-label>Fecha de Compra</mat-label>
+              <input matInput [matDatepicker]="picker_fecha" [(ngModel)]="compra.fecha" name="fecha" (click)="picker_fecha.open()" required />
+              <mat-datepicker-toggle matIconSuffix [for]="picker_fecha"></mat-datepicker-toggle>
+              <mat-datepicker #picker_fecha></mat-datepicker>
+            </mat-form-field>
+          </div>
 
-          <mat-form-field class="col">
-            <mat-label>Observación</mat-label>
-            <input matInput [(ngModel)]="compra.observacion" name="observacion" />
-          </mat-form-field>
+          <div class="col-12">
+            <mat-form-field class="w-100" subscriptSizing="dynamic">
+              <mat-label>Observación</mat-label>
+              <input matInput [(ngModel)]="compra.observacion" name="observacion" maxlength="500" placeholder="Ej. Nro. de factura, recibo o detalle de la compra..." />
+            </mat-form-field>
+          </div>
         </div>
 
-        <div class="row align-items-center bg-light border rounded p-2 mx-0 mb-2">
-          <div class="col-12 col-md-5">
-            <mat-form-field class="w-100" subscriptSizing="dynamic">
-              <mat-label>Producto</mat-label>
-              <input
-                matInput
-                readonly
-                [value]="nuevoProductoTexto"
-                placeholder="Seleccione un producto..."
-                (click)="abrirSelectorProducto()"
-                style="cursor: pointer;"
-              />
-              <button mat-icon-button matSuffix type="button" class="text-primary" matTooltip="Buscar producto en catálogo" (click)="abrirSelectorProducto()">
-                <mat-icon>search</mat-icon>
+        <div class="bg-light border rounded p-2 mt-2 mb-2">
+          <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
+            <span class="fw-bold text-dark" style="font-size: 13px;">Detalle de Productos Comprados</span>
+          </div>
+
+          <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-5">
+              <mat-form-field class="w-100" subscriptSizing="dynamic">
+                <mat-label>Producto</mat-label>
+                <input
+                  matInput
+                  readonly
+                  [value]="nuevoProductoTexto"
+                  placeholder="Seleccione un producto..."
+                  (click)="abrirSelectorProducto()"
+                  style="cursor: pointer;"
+                />
+                <button mat-icon-button matSuffix type="button" class="text-primary" matTooltip="Buscar producto en catálogo" (click)="abrirSelectorProducto()">
+                  <mat-icon>search</mat-icon>
+                </button>
+              </mat-form-field>
+            </div>
+
+            <div class="col-6 col-md-3">
+              <mat-form-field class="w-100" subscriptSizing="dynamic">
+                <mat-label>Cantidad</mat-label>
+                <input type="number" step="1" min="0.001" matInput [(ngModel)]="nuevaCantidad" name="nuevaCantidad" [ngModelOptions]="{standalone: true}" />
+              </mat-form-field>
+            </div>
+
+            <div class="col-6 col-md-3">
+              <mat-form-field class="w-100" subscriptSizing="dynamic">
+                <mat-label>Costo Unit. (Bs.)</mat-label>
+                <input type="number" step="0.01" min="0" matInput [(ngModel)]="nuevoCosto" name="nuevoCosto" [ngModelOptions]="{standalone: true}" />
+              </mat-form-field>
+            </div>
+
+            <div class="col-12 col-md-1 text-center">
+              <button mat-icon-button type="button" class="bg-success text-black" matTooltip="Agregar a la Compra" (click)="agregarItem()">
+                <mat-icon>add</mat-icon>
               </button>
-            </mat-form-field>
-          </div>
-
-          <div class="col-6 col-md-3">
-            <mat-form-field class="w-100" subscriptSizing="dynamic">
-              <mat-label>Cantidad</mat-label>
-              <input type="number" step="0.001" matInput [(ngModel)]="nuevaCantidad" name="nuevaCantidad" [ngModelOptions]="{standalone: true}" />
-            </mat-form-field>
-          </div>
-
-          <div class="col-6 col-md-3">
-            <mat-form-field class="w-100" subscriptSizing="dynamic">
-              <mat-label>Costo Unit. (Bs.)</mat-label>
-              <input type="number" step="0.01" matInput [(ngModel)]="nuevoCosto" name="nuevoCosto" [ngModelOptions]="{standalone: true}" />
-            </mat-form-field>
-          </div>
-
-          <div class="col-12 col-md-1 text-center">
-            <button mat-icon-button type="button" class="bg-success text-black" matTooltip="Agregar Ítem" (click)="agregarItem()">
-              <mat-icon>add</mat-icon>
-            </button>
+            </div>
           </div>
         </div>
 
@@ -260,25 +618,45 @@ export class AlmacenSeleccionarProductoModalComponent implements AfterViewInit {
                 <th>Código</th>
                 <th>Producto</th>
                 <th>Unidad</th>
-                <th class="text-end">Cantidad</th>
-                <th class="text-end">Costo Unit.</th>
+                <th style="width: 115px;" class="text-end">Cantidad</th>
+                <th style="width: 125px;" class="text-end">Costo Unit. (Bs.)</th>
                 <th class="text-end">Subtotal</th>
-                <th class="text-center">Acción</th>
+                <th class="text-center">Quitar</th>
               </tr>
             </thead>
             <tbody>
               @if (compra.detalles.length === 0) {
                 <tr>
-                  <td colspan="7" class="text-center py-3">No hay datos disponibles en el detalle</td>
+                  <td colspan="7" class="text-center py-3 text-muted">Agregue productos desde el buscador</td>
                 </tr>
               }
               @for (item of compra.detalles; track $index) {
                 <tr>
                   <td>{{ item.producto_sku }}</td>
-                  <td>{{ item.producto_nombre }}</td>
+                  <td class="fw-semibold">{{ item.producto_nombre }}</td>
                   <td>{{ item.unidad_medida }}</td>
-                  <td class="text-end">{{ item.cantidad }}</td>
-                  <td class="text-end">{{ item.costo_unitario | number:'1.2-2' }}</td>
+                  <td>
+                    <input
+                      type="number"
+                      step="1"
+                      min="0.001"
+                      class="form-control form-control-sm text-end"
+                      [(ngModel)]="item.cantidad"
+                      [ngModelOptions]="{standalone: true}"
+                      (ngModelChange)="recalcularFila(item)"
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      class="form-control form-control-sm text-end"
+                      [(ngModel)]="item.costo_unitario"
+                      [ngModelOptions]="{standalone: true}"
+                      (ngModelChange)="recalcularFila(item)"
+                    />
+                  </td>
                   <td class="text-end fw-bold">{{ (item.cantidad * item.costo_unitario) | number:'1.2-2' }}</td>
                   <td class="text-center">
                     <button mat-icon-button type="button" class="text-danger" (click)="quitarItem($index)">
@@ -291,7 +669,7 @@ export class AlmacenSeleccionarProductoModalComponent implements AfterViewInit {
             <tfoot class="bg-light">
               <tr>
                 <td colspan="5" class="text-end fw-bold">TOTAL COMPRA (Bs.):</td>
-                <td class="text-end fw-bold">{{ calcularTotal() | number:'1.2-2' }}</td>
+                <td class="text-end fw-bold fs-6">{{ calcularTotal() | number:'1.2-2' }}</td>
                 <td></td>
               </tr>
             </tfoot>
@@ -302,7 +680,7 @@ export class AlmacenSeleccionarProductoModalComponent implements AfterViewInit {
       <mat-dialog-actions class="d-flex justify-content-around bg-light">
         <button mat-raised-button mat-dialog-close type="button" class="bg-primary text-white">Cancelar</button>
         <button mat-raised-button type="submit" class="bg-success text-black" appBotonGuardar [form]="f">
-          <mat-icon class="d-none"><mat-spinner diameter="18"></mat-spinner></mat-icon>Guardar
+          <mat-icon class="d-none"><mat-spinner diameter="18"></mat-spinner></mat-icon>Guardar Compra
         </button>
       </mat-dialog-actions>
     </form>
@@ -312,6 +690,7 @@ export class AlmacenCompraFormComponent {
   @ViewChild(BotonGuardarDirective) botonGuardarDirectiva!: BotonGuardarDirective;
   readonly dialog = inject(MatDialog);
   compra: InvCompraModel;
+  proveedores: InvProveedorModel[] = [];
   productos: InvProductoModel[] = [];
 
   nuevoProductoId = 0;
@@ -321,26 +700,73 @@ export class AlmacenCompraFormComponent {
 
   constructor(
     public dialogRef: MatDialogRef<AlmacenCompraFormComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: { compra: InvCompraModel; productos: InvProductoModel[] },
+    @Inject(MAT_DIALOG_DATA) public data: { compra: InvCompraModel; proveedores: InvProveedorModel[]; productos: InvProductoModel[] },
     private almacenService: AlmacenService,
     private alertService: AlertService
   ) {
     this.compra = {
       ...data.compra,
       fecha: (data.compra.fecha ? moment(data.compra.fecha) : moment()) as any,
-      detalles: [...(data.compra.detalles || [])]
+      detalles: (data.compra.detalles || []).map(d => ({ ...d }))
     };
-    this.productos = data.productos || [];
-    if (this.productos.length > 0) {
-      this.onProductoChange(this.productos[0].id || 0);
+    this.proveedores = [...(data.proveedores || [])];
+    this.productos = [...(data.productos || [])];
+
+    if (!this.compra.proveedor_id && this.proveedores.length > 0 && this.proveedores[0].id) {
+      this.compra.proveedor_id = this.proveedores[0].id;
     }
+    if (this.productos.length > 0 && this.productos[0].id) {
+      this.onProductoChange(this.productos[0].id);
+    }
+  }
+
+  abrirModalNuevoProveedor(): void {
+    const provDialogRef = this.dialog.open(AlmacenProveedorFormComponent, {
+      data: {},
+      width: '98vw',
+      maxWidth: '580px',
+      disableClose: true
+    });
+
+    provDialogRef.afterClosed().subscribe(res => {
+      if (res?.correcto) {
+        const dato = JSON.parse(res.dato);
+        if (dato.proveedores) {
+          this.proveedores = dato.proveedores;
+        }
+        if (dato.proveedor?.id) {
+          this.compra.proveedor_id = dato.proveedor.id;
+        }
+      }
+    });
+  }
+
+  abrirModalEditarProveedorActual(): void {
+    const actual = this.proveedores.find(p => Number(p.id) === Number(this.compra.proveedor_id));
+    if (!actual) return;
+
+    const provDialogRef = this.dialog.open(AlmacenProveedorFormComponent, {
+      data: { proveedor: actual },
+      width: '98vw',
+      maxWidth: '580px',
+      disableClose: true
+    });
+
+    provDialogRef.afterClosed().subscribe(res => {
+      if (res?.correcto) {
+        const dato = JSON.parse(res.dato);
+        if (dato.proveedores) {
+          this.proveedores = dato.proveedores;
+        }
+      }
+    });
   }
 
   abrirSelectorProducto(): void {
     const selRef = this.dialog.open(AlmacenSeleccionarProductoModalComponent, {
       data: { productos: this.productos, productoActualId: this.nuevoProductoId || null },
       width: '98vw',
-      maxWidth: '850px',
+      maxWidth: '900px',
       disableClose: false
     });
 
@@ -362,19 +788,38 @@ export class AlmacenCompraFormComponent {
 
   agregarItem(): void {
     const p = this.productos.find(x => Number(x.id) === Number(this.nuevoProductoId));
-    if (!p || !p.id || this.nuevaCantidad <= 0 || this.nuevoCosto < 0) {
+    if (!p || !p.id || Number(this.nuevaCantidad) <= 0 || Number(this.nuevoCosto) < 0) {
       this.alertService.show('Seleccione un producto y cantidad válida', { duration: 3000, type: 'info' });
       return;
     }
-    this.compra.detalles.push({
-      producto_id: p.id,
-      producto_sku: p.sku,
-      producto_nombre: p.nombre,
-      unidad_medida: p.unidad_medida,
-      cantidad: Number(this.nuevaCantidad),
-      costo_unitario: Number(this.nuevoCosto),
-      subtotal: Number((this.nuevaCantidad * this.nuevoCosto).toFixed(4))
-    });
+
+    const existente = this.compra.detalles.find(d => Number(d.producto_id) === Number(p.id));
+    if (existente) {
+      existente.cantidad = Number((Number(existente.cantidad) + Number(this.nuevaCantidad)).toFixed(3));
+      existente.costo_unitario = Number(this.nuevoCosto);
+      this.recalcularFila(existente);
+    } else {
+      const cant = Number(this.nuevaCantidad);
+      const costo = Number(this.nuevoCosto);
+      this.compra.detalles.push({
+        producto_id: p.id,
+        producto_sku: p.sku,
+        producto_nombre: p.nombre,
+        unidad_medida: p.unidad_medida,
+        cantidad: cant,
+        costo_unitario: costo,
+        subtotal: Number((cant * costo).toFixed(4))
+      });
+    }
+
+    this.nuevaCantidad = 1;
+    this.calcularTotal();
+  }
+
+  recalcularFila(item: InvDetalleCompraModel): void {
+    const cant = Math.max(0, Number(item.cantidad || 0));
+    const costo = Math.max(0, Number(item.costo_unitario || 0));
+    item.subtotal = Number((cant * costo).toFixed(4));
     this.calcularTotal();
   }
 
@@ -384,14 +829,17 @@ export class AlmacenCompraFormComponent {
   }
 
   calcularTotal(): number {
-    const t = (this.compra.detalles || []).reduce((acc, it) => acc + Number(it.cantidad) * Number(it.costo_unitario), 0);
+    const t = (this.compra.detalles || []).reduce(
+      (acc, it) => acc + Math.max(0, Number(it.cantidad || 0)) * Math.max(0, Number(it.costo_unitario || 0)),
+      0
+    );
     this.compra.total = Number(t.toFixed(2));
     return this.compra.total;
   }
 
   guardar(): void {
-    if (!this.compra.proveedor_nombre?.trim()) {
-      this.alertService.show('Debe ingresar el Proveedor', { duration: 3000, type: 'info' });
+    if (!this.compra.proveedor_id) {
+      this.alertService.show('Debe seleccionar un proveedor', { duration: 3000, type: 'info' });
       return;
     }
     if (this.compra.detalles.length === 0) {
@@ -399,9 +847,18 @@ export class AlmacenCompraFormComponent {
       return;
     }
 
+    const hayCantidadInvalida = this.compra.detalles.some(d => Number(d.cantidad || 0) <= 0);
+    if (hayCantidadInvalida) {
+      this.alertService.show('Revise que todas las cantidades sean mayores a cero', { duration: 3000, type: 'info' });
+      return;
+    }
+
+    const provSel = this.proveedores.find(p => Number(p.id) === Number(this.compra.proveedor_id));
+
     this.botonGuardarDirectiva.deshabilitarFormBoton();
     const payload: InvCompraModel = {
       ...this.compra,
+      proveedor_nombre: provSel?.descripcion || this.compra.proveedor_nombre || 'Proveedor General',
       fecha: moment(this.compra.fecha).format('YYYY-MM-DD')
     };
     const obs = this.compra.id
@@ -411,7 +868,7 @@ export class AlmacenCompraFormComponent {
     obs.subscribe({
       next: res => {
         if (res.correcto) {
-          this.dialogRef.close(res);
+          this.dialogRef.close({ res, proveedores: this.proveedores });
         } else {
           this.botonGuardarDirectiva.habilitarFormBoton();
           this.alertService.show(res.mensaje || 'Error al guardar la compra', { duration: 3500, type: 'info' });
@@ -452,13 +909,16 @@ export class AlmacenComprasComponent implements AfterViewInit {
   readonly dialog = inject(MatDialog);
   compras: InvCompraModel[] = [];
   compra!: InvCompraModel;
+  proveedores: InvProveedorModel[] = [];
   productos: InvProductoModel[] = [];
   buttonEnabled = false;
 
   displayedColumns: string[] = [
     'actions',
+    'nro_documento',
     'proveedor_nombre',
     'fecha',
+    'total_items',
     'total',
     'observacion'
   ];
@@ -480,11 +940,13 @@ export class AlmacenComprasComponent implements AfterViewInit {
   cargarDatos(): void {
     forkJoin({
       compras: this.almacenService.listarCompras(),
+      proveedores: this.almacenService.listarProveedores(),
       productos: this.almacenService.listarProductos()
     }).subscribe({
       next: res => {
-        this.actualizarDataSource(res.compras || []);
+        this.proveedores = res.proveedores || [];
         this.productos = res.productos || [];
+        this.actualizarDataSource(res.compras || []);
         this.buttonEnabled = true;
       }
     });
@@ -496,23 +958,43 @@ export class AlmacenComprasComponent implements AfterViewInit {
     this.dataSource.paginator = this.paginator;
   }
 
+  abrirCatalogoProveedores(): void {
+    const ref = this.dialog.open(AlmacenProveedoresCatalogoModalComponent, {
+      data: { proveedores: this.proveedores },
+      width: '98vw',
+      maxWidth: '900px',
+      disableClose: true
+    });
+    ref.afterClosed().subscribe((listaActualizada: InvProveedorModel[] | undefined) => {
+      if (listaActualizada) {
+        this.proveedores = listaActualizada;
+      }
+    });
+  }
+
   mostrarFormularioNuevo(): void {
     const nueva: InvCompraModel = {
-      proveedor_nombre: '',
+      proveedor_id: this.proveedores[0]?.id || 0,
+      proveedor_nombre: this.proveedores[0]?.descripcion || '',
       fecha: new Date().toISOString().slice(0, 10),
       observacion: '',
       detalles: []
     };
     const dialogRef = this.dialog.open(AlmacenCompraFormComponent, {
-      data: { compra: nueva, productos: this.productos },
+      data: { compra: nueva, proveedores: this.proveedores, productos: this.productos },
       width: '98vw',
-      maxWidth: '850px',
+      maxWidth: '980px',
       disableClose: true
     });
-    dialogRef.afterClosed().subscribe(res => {
-      if (res?.correcto) {
-        const data = JSON.parse(res.dato);
+    dialogRef.afterClosed().subscribe(result => {
+      if (!result) return;
+      if (result.proveedores) {
+        this.proveedores = result.proveedores;
+      }
+      if (result.res?.correcto) {
+        const data = JSON.parse(result.res.dato);
         this.actualizarDataSource(data.compras);
+        this.alertService.show('Compra registrada correctamente', { duration: 3000, type: 'success' });
       }
     });
   }
@@ -520,16 +1002,22 @@ export class AlmacenComprasComponent implements AfterViewInit {
   mostrarEditar(a: InvCompraModel): void {
     this.compra = { ...a };
     const dialogRef = this.dialog.open(AlmacenCompraFormComponent, {
-      data: { compra: this.compra, productos: this.productos },
+      data: { compra: this.compra, proveedores: this.proveedores, productos: this.productos },
       width: '98vw',
-      maxWidth: '850px',
+      maxWidth: '980px',
       disableClose: true
     });
     this.cambiarfondoFila('azure');
-    dialogRef.afterClosed().subscribe(res => {
-      if (res?.correcto) {
-        const data = JSON.parse(res.dato);
-        this.actualizarDataSource(data.compras);
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        if (result.proveedores) {
+          this.proveedores = result.proveedores;
+        }
+        if (result.res?.correcto) {
+          const data = JSON.parse(result.res.dato);
+          this.actualizarDataSource(data.compras);
+          this.alertService.show('Compra actualizada correctamente', { duration: 3000, type: 'success' });
+        }
       }
       this.cambiarfondoFila('');
     });
