@@ -238,8 +238,7 @@
     width: 100%;
     max-width: 280px;
 
-    .btn-action-primary,
-    .btn-action-secondary {
+    .btn-action-primary {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -247,18 +246,14 @@
       height: 44px;
       border-radius: 10px;
       font-weight: 600;
-      text-decoration: none;
       width: 100%;
-    }
-
-    .btn-action-primary {
       background-color: #0b7dd4;
       color: #ffffff;
       box-shadow: 0 3px 8px rgba(11, 125, 212, 0.25);
 
-      &.is-downloading {
+      &:disabled {
         opacity: 0.85;
-        pointer-events: none;
+        color: #ffffff;
       }
 
       ::ng-deep .spinner-white circle {

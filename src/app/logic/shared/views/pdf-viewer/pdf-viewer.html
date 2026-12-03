@@ -4,7 +4,7 @@
         <span class="title-text">{{ titulo_documento }}</span>
     </h2>
     <div class="header-right-actions">
-        @if (!pdfError && !isIOS) {
+        @if (!pdfError) {
             <button mat-icon-button type="button" class="btn-download-header" [disabled]="descargando" (click)="descargarPdf()" title="Descargar PDF" aria-label="Descargar PDF">
                 @if (descargando) {
                     <mat-spinner diameter="20"></mat-spinner>
@@ -34,17 +34,17 @@
                 </div>
                 <h3>{{ titulo_documento }}</h3>
                 <span class="ios-filename">{{ nombre_archivo }}</span>
-                <p>Compatible con Safari en iPhone / iPad. Puedes descargar o guardar el archivo PDF directamente en tu dispositivo.</p>
+                <p>Compatible con Safari en iPhone / iPad. Puedes descargar el archivo PDF directamente en tu dispositivo.</p>
 
                 <div class="ios-actions">
-                    <a mat-flat-button color="primary" class="btn-action-primary" [class.is-downloading]="descargando" [href]="pdfDownloadUrl" [attr.download]="nombre_archivo" target="_blank" rel="noopener noreferrer" (click)="iniciarSpinnerDescarga()">
+                    <button mat-flat-button color="primary" type="button" class="btn-action-primary" [disabled]="descargando" (click)="descargarPdf()">
                         @if (descargando) {
                             <mat-spinner diameter="20" class="spinner-white"></mat-spinner>
                         } @else {
                             <mat-icon>download</mat-icon>
                         }
                         <span>{{ descargando ? 'Descargando PDF...' : 'Descargar PDF' }}</span>
-                    </a>
+                    </button>
                 </div>
             </div>
         </div>
@@ -54,7 +54,7 @@
 </div>
 
 <div mat-dialog-actions align="end" class="pdf-dialog-actions">
-    @if (!pdfError && !isIOS) {
+    @if (!pdfError) {
         <button mat-stroked-button color="primary" type="button" class="btn-download-footer" [disabled]="descargando" (click)="descargarPdf()">
             @if (descargando) {
                 <mat-spinner diameter="18"></mat-spinner>
