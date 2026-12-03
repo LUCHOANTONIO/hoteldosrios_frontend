@@ -1,4 +1,4 @@
-import { Component, inject, Input, ViewChild } from '@angular/core';
+import { Component, EventEmitter, inject, Input, Output, ViewChild } from '@angular/core';
 import { MatMenuTrigger } from '@angular/material/menu';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
@@ -19,6 +19,7 @@ export class ContextMenuComponent {
   @ViewChild('trigger') trigger!: MatMenuTrigger;
   @Input() items!:any;
   @Input() selectedItems: any[] = [];
+  @Output() grupoActualizado = new EventEmitter<void>();
   
   readonly dialog = inject(MatDialog);
   
@@ -55,6 +56,12 @@ export class ContextMenuComponent {
         width: "98vw",
         maxWidth: "600px",
         disableClose: true
+    });
+
+    dialogRef.afterClosed().subscribe(actualizado => {
+      if (actualizado) {
+        this.grupoActualizado.emit();
+      }
     });
   }
    

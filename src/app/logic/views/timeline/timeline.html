@@ -144,7 +144,9 @@
 <!-- TARJETA FLOTANTE (POPOVER) DE VISTA RÁPIDA DE RESERVA (INDIVIDUAL Y GRUPAL) -->
 <div
   *ngIf="grupoPreviewVisible && grupoPreviewData"
+  #grupoPopoverCard
   class="group-rooms-popover"
+  [ngClass]="'placement-' + grupoPreviewPlacement"
   [style.top]="grupoPreviewTop"
   [style.left]="grupoPreviewLeft"
   (mouseenter)="mantenerGrupoPreview()"
@@ -160,7 +162,17 @@
         <span class="grp-correlativo">#{{ grupoPreviewData.correlativo }}</span>
         <span class="grp-name" [title]="grupoPreviewData.titulo_principal">{{ grupoPreviewData.titulo_principal }}</span>
       </div>
-      <span class="grp-total-pill">{{ grupoPreviewData.habitaciones.length }} {{ grupoPreviewData.labelPlural }}</span>
+      <div class="grp-header-right">
+        <span class="grp-total-pill">{{ grupoPreviewData.habitaciones.length }} {{ grupoPreviewData.labelPlural }}</span>
+        <button
+          type="button"
+          class="grp-close-btn"
+          (click)="cerrarGrupoPreviewInmediato()"
+          title="Cerrar vista rápida"
+          aria-label="Cerrar vista rápida">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
     </div>
 
     <!-- Fila 2: Lista estructurada de detalles (Titular, Estadía, Reservado por) -->
@@ -185,7 +197,10 @@
     </div>
   </div>
 
-  <div class="grp-popover-body">
+  <div
+    class="grp-popover-body"
+    [style.max-height]="grupoPreviewBodyMaxHeight"
+    [style.overflow-y]="grupoPreviewBodyMaxHeight ? 'auto' : null">
     <div class="grp-section-caption">
       <span>{{ grupoPreviewData.labelSeccion }}</span>
       <span class="grp-caption-hint">Clic para abrir reserva</span>
@@ -278,4 +293,4 @@
   </div>
 </div>
 
-<app-context-menu #contextMenu [selectedItems]="selectedItems" [items]="items"></app-context-menu>
+<app-context-menu #contextMenu [selectedItems]="selectedItems" [items]="items" (grupoActualizado)="recargarReservasTrasAgrupar()"></app-context-menu>

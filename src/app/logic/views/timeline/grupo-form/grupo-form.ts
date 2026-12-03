@@ -127,16 +127,37 @@ export class GrupoFormComponent implements OnInit {
       next:(res)=>{
           if(res.correcto){                                          
              const lista = JSON.parse(res.dato);
-             if (Array.isArray(lista)) {               
+             if (Array.isArray(lista)) {
                 lista.forEach((item: any) => {
+                  const actual = this.items?.get ? this.items.get(item.id) : null;
+                  const baseCls = (actual?.className || '').replace(/\bis-group-reservation\b/g, '').trim();
+                  const nuevoCls = `${baseCls} is-group-reservation`.trim();
                   this.items.update({
                     id: item.id,
                     cliente: item.cliente,
-                    saldo: item.saldo
+                    saldo: item.saldo,
+                    es_grupal: true,
+                    className: nuevoCls
                   });
                 });
              }
-             this.dialogRef.close();
+             if (Array.isArray(this.grupo?.detalle)) {
+                this.grupo.detalle
+                  .filter(det => det.estado === 'eliminado')
+                  .forEach(det => {
+                    const actual = this.items?.get ? this.items.get(det.reserva_id) : null;
+                    if (actual) {
+                      const clsSinGrupo = (actual.className || '').replace(/\bis-group-reservation\b/g, '').trim();
+                      this.items.update({
+                        id: det.reserva_id,
+                        es_grupal: false,
+                        grupo_id: null,
+                        className: clsSinGrupo
+                      });
+                    }
+                  });
+             }
+             this.dialogRef.close(true);
           } else {
               this.alertService.show(res.mensaje, { duration: 10000, type: 'info' });
               this.botonGuardarDirectiva.habilitarFormBoton();

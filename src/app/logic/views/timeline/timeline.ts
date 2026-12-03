@@ -39,7 +39,7 @@ import { IrFechaModalComponent } from './ir-fecha-modal/ir-fecha-modal';
 import { PdfViewerComponent } from '../../shared/views/pdf-viewer/pdf-viewer';
 
 //VARIOS
-import { Component, ElementRef, inject, effect, ViewChild, AfterViewInit, signal, HostListener, ChangeDetectorRef } from '@angular/core';
+import { Component, ElementRef, inject, effect, ViewChild, AfterViewInit, OnDestroy, signal, HostListener, ChangeDetectorRef } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { Timeline } from 'vis-timeline';
@@ -76,8 +76,9 @@ import { FormsModule } from '@angular/forms';
   templateUrl: './timeline.html',
   styleUrls: ['./timeline.scss'],
 })
-export class TimelineComponent implements AfterViewInit {
+export class TimelineComponent implements AfterViewInit, OnDestroy {
   @ViewChild('contextMenu') contextMenu!: ContextMenuComponent;
+  @ViewChild('grupoPopoverCard') grupoPopoverCard?: ElementRef<HTMLElement>;
   tabActiva: 'habitaciones' | 'fullday' | 'camping' | 'todas' = 'habitaciones';
   tipo_habitaciones: TipoHabitacionModel[] = [];
   estado_habitaciones: EstadoHabitacionModel[] = [];
@@ -94,6 +95,8 @@ export class TimelineComponent implements AfterViewInit {
   grupoPreviewVisible = false;
   grupoPreviewTop = '0px';
   grupoPreviewLeft = '0px';
+  grupoPreviewPlacement: 'right' | 'left' | 'below' | 'above' = 'right';
+  grupoPreviewBodyMaxHeight: string | null = null;
   cargandoPdfPopover: 'comprobante' | 'estado_cuenta' | 'registro_huesped' | null = null;
   grupoPreviewData: {
     reserva_id: number;
@@ -122,7 +125,28 @@ export class TimelineComponent implements AfterViewInit {
   private grupoPreviewShowTimer: any = null;
   private grupoPreviewHideTimer: any = null;
   private currentHoveredItemId: number | null = null;
+  private highlightedGrupoIds: number[] = [];
   private isMouseInsidePopover: boolean = false;
+  private isPointerDownInTimeline: boolean = false;
+
+  private readonly onTimelinePointerDownCapture = () => {
+    this.isPointerDownInTimeline = true;
+    this.cerrarGrupoPreviewInmediato();
+  };
+
+  private readonly onWindowPointerUpCapture = () => {
+    this.isPointerDownInTimeline = false;
+  };
+
+  private readonly onWindowScrollCapture = (ev: Event) => {
+    const target = ev.target as HTMLElement | null;
+    if (target && typeof target.closest === 'function' && target.closest('.group-rooms-popover')) {
+      return;
+    }
+    if (this.grupoPreviewVisible || this.grupoPreviewShowTimer) {
+      this.cerrarGrupoPreviewInmediato();
+    }
+  };
 
   // Buscador de reservas por número o cliente
   terminoBusqueda: string = '';
@@ -192,6 +216,23 @@ export class TimelineComponent implements AfterViewInit {
 
   ngAfterViewInit(): void {
     if (this.appService.isFreelancer()) return;
+  }
+
+  ngOnDestroy(): void {
+    this.cerrarGrupoPreviewInmediato();
+    if (this.timelineContainer) {
+      this.timelineContainer.removeEventListener('pointerdown', this.onTimelinePointerDownCapture, true);
+      this.timelineContainer.removeEventListener('mousedown', this.onTimelinePointerDownCapture, true);
+      this.timelineContainer.removeEventListener('touchstart', this.onTimelinePointerDownCapture, true);
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pointerup', this.onWindowPointerUpCapture, true);
+      window.removeEventListener('mouseup', this.onWindowPointerUpCapture, true);
+      window.removeEventListener('touchend', this.onWindowPointerUpCapture, true);
+      window.removeEventListener('touchcancel', this.onWindowPointerUpCapture, true);
+      window.removeEventListener('dragend', this.onWindowPointerUpCapture, true);
+      window.removeEventListener('scroll', this.onWindowScrollCapture, true);
+    }
   }
 
   cargarDatos() {
@@ -499,6 +540,7 @@ export class TimelineComponent implements AfterViewInit {
       };
     });
 
+    this.highlightedGrupoIds = [];
     if (this.items) {
       this.items.clear();
       this.items.add(dataItems);
@@ -632,7 +674,32 @@ export class TimelineComponent implements AfterViewInit {
   }
 
   inicializarTimeline() {
-    const container = this.elementRef.nativeElement.querySelector('.timeline-container');
+    const container = this.elementRef.nativeElement.querySelector('.timeline-container') as HTMLElement;
+    this.timelineContainer = container;
+
+    if (container) {
+      container.removeEventListener('pointerdown', this.onTimelinePointerDownCapture, true);
+      container.removeEventListener('mousedown', this.onTimelinePointerDownCapture, true);
+      container.removeEventListener('touchstart', this.onTimelinePointerDownCapture, true);
+      container.addEventListener('pointerdown', this.onTimelinePointerDownCapture, { capture: true });
+      container.addEventListener('mousedown', this.onTimelinePointerDownCapture, { capture: true });
+      container.addEventListener('touchstart', this.onTimelinePointerDownCapture, { capture: true, passive: true });
+    }
+
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pointerup', this.onWindowPointerUpCapture, true);
+      window.removeEventListener('mouseup', this.onWindowPointerUpCapture, true);
+      window.removeEventListener('touchend', this.onWindowPointerUpCapture, true);
+      window.removeEventListener('touchcancel', this.onWindowPointerUpCapture, true);
+      window.removeEventListener('dragend', this.onWindowPointerUpCapture, true);
+      window.removeEventListener('scroll', this.onWindowScrollCapture, true);
+      window.addEventListener('pointerup', this.onWindowPointerUpCapture, { capture: true });
+      window.addEventListener('mouseup', this.onWindowPointerUpCapture, { capture: true });
+      window.addEventListener('touchend', this.onWindowPointerUpCapture, { capture: true, passive: true });
+      window.addEventListener('touchcancel', this.onWindowPointerUpCapture, { capture: true, passive: true });
+      window.addEventListener('dragend', this.onWindowPointerUpCapture, { capture: true });
+      window.addEventListener('scroll', this.onWindowScrollCapture, { capture: true, passive: true });
+    }
 
     // Cálculo dinámico para evitar que las fechas se superpongan (cada día necesita ~100px)
     // Restamos ~200px que ocupa el panel izquierdo de las habitaciones
@@ -659,9 +726,15 @@ export class TimelineComponent implements AfterViewInit {
       this.selectedItems = properties.items || [];
     });
 
+    this.timeLine.on('doubleClick', () => {
+      this.cerrarGrupoPreviewInmediato();
+    });
+
     this.timeLine.on('contextmenu', (props: any) => {
       const event = props.event as MouseEvent;
       const itemId = props.item;
+
+      this.cerrarGrupoPreviewInmediato();
 
       if (itemId) {
         this.cerrarMenuEstadoHabitacion();
@@ -698,6 +771,21 @@ export class TimelineComponent implements AfterViewInit {
 
     // 1. Al mover el mouse: Crear/Actualizar el resaltado
     this.timeLine.on('mouseMove', (props) => {
+      const mouseEv = props?.event as MouseEvent | undefined;
+      if (this.isPointerDownInTimeline || (mouseEv && mouseEv.buttons !== 0)) {
+        if (this.grupoPreviewVisible || this.grupoPreviewShowTimer) {
+          this.cerrarGrupoPreviewInmediato();
+        }
+        return;
+      }
+
+      const hoverTarget = mouseEv?.target as HTMLElement | null;
+      if (hoverTarget && typeof hoverTarget.closest === 'function' && hoverTarget.closest('.vis-drag-left, .vis-drag-right, .vis-delete')) {
+        if (!this.isMouseInsidePopover) {
+          this.cerrarGrupoPreviewInmediato();
+        }
+      }
+
       if (!props.group || !props.time) {
         this.items.remove(HOVER_ID);
         return;
@@ -726,8 +814,12 @@ export class TimelineComponent implements AfterViewInit {
     });
 
     this.timeLine.on('itemover', (props: any) => {
+      const mouseEv = props?.event as MouseEvent | undefined;
+      if (this.isPointerDownInTimeline || (mouseEv && mouseEv.buttons !== 0)) {
+        return;
+      }
       if (props && props.item && props.item !== HOVER_ID) {
-        this.programarMostrarGrupoPreview(Number(props.item), props.event as MouseEvent);
+        this.programarMostrarGrupoPreview(Number(props.item), mouseEv);
       }
     });
 
@@ -1042,6 +1134,17 @@ export class TimelineComponent implements AfterViewInit {
     });
   }
 
+  recargarReservasTrasAgrupar() {
+    this.reservaService.listar().subscribe({
+      next: (res) => {
+        if (res && res.dato) {
+          this.reservas = JSON.parse(res.dato) as ReservaModel[];
+          this.loadItems();
+        }
+      }
+    });
+  }
+
   mostrarConfirmarEliminar(enterAnimationDuration: string, exitAnimationDuration: string, reserva_id: number) {
     const dialogRef = this.dialog.open(ConfirmarEliminarComponent, {
       width: '250px',
@@ -1232,7 +1335,15 @@ export class TimelineComponent implements AfterViewInit {
   }
 
   programarMostrarGrupoPreview(itemId: number, event?: MouseEvent) {
-    if (this.menuEstadoVisible) return;
+    if (this.menuEstadoVisible || this.isPointerDownInTimeline || (event && event.buttons !== 0)) {
+      return;
+    }
+
+    const rawTarget = event?.target as HTMLElement | null;
+    if (rawTarget && typeof rawTarget.closest === 'function' && rawTarget.closest('.vis-drag-left, .vis-drag-right, .vis-delete')) {
+      return;
+    }
+
     // Si el cursor ya está dentro del popover interactuando con habitaciones o botones, no cambiar ni cerrar el popover
     if (this.isMouseInsidePopover && this.grupoPreviewVisible) {
       return;
@@ -1244,11 +1355,16 @@ export class TimelineComponent implements AfterViewInit {
 
     const reserva = (this.reservas || []).find(r => Number(r.id) === Number(itemId));
     if (!reserva) {
+      this.actualizarResaltadoGrupoActivo([]);
       if (this.grupoPreviewVisible) {
         this.ocultarGrupoPreviewConRetraso();
       }
       return;
     }
+
+    // Resaltado fosforescente inmediato al pasar el mouse (individual: el propio ítem; grupal: todos los ítems del grupo)
+    const miembrosIds = this.getHabitacionesGrupo(reserva).map(m => Number(m.id));
+    this.actualizarResaltadoGrupoActivo(miembrosIds);
 
     // Si ya está mostrando el mismo item, solo mantenerlo activo
     if (this.grupoPreviewVisible && this.currentHoveredItemId === itemId) {
@@ -1259,15 +1375,20 @@ export class TimelineComponent implements AfterViewInit {
       clearTimeout(this.grupoPreviewShowTimer);
     }
 
-    const targetEl = (event?.target as HTMLElement | null)?.closest('.vis-item') as HTMLElement | null;
+    const targetEl = rawTarget?.closest('.vis-item') as HTMLElement | null;
     const fallbackRect = targetEl ? targetEl.getBoundingClientRect() : null;
     const mouseX = event?.clientX || 0;
     const mouseY = event?.clientY || 0;
 
-    // Pequeño retardo (220ms) para que no sea intrusivo al mover rápido el cursor
+    // Retardo equilibrado (360ms) para el cuadro desplegable sin interferir con operaciones
     this.grupoPreviewShowTimer = setTimeout(() => {
-      this.mostrarGrupoPreview(reserva, fallbackRect, mouseX, mouseY);
-    }, 220);
+      this.grupoPreviewShowTimer = null;
+      if (this.isPointerDownInTimeline || this.menuEstadoVisible) {
+        return;
+      }
+      const liveRect = (targetEl && targetEl.isConnected) ? targetEl.getBoundingClientRect() : fallbackRect;
+      this.mostrarGrupoPreview(reserva, liveRect, mouseX, mouseY);
+    }, 360);
   }
 
   private mostrarGrupoPreview(
@@ -1315,11 +1436,8 @@ export class TimelineComponent implements AfterViewInit {
       ? `${titularNombre} • ${fechasTexto}`
       : `Fechas: ${fechasTexto}`;
 
-    if (this.grupoPreviewData?.reservaIds) {
-      this.aplicarResaltadoGrupoEnTimeline(this.grupoPreviewData.reservaIds, false);
-    }
-
     this.currentHoveredItemId = Number(reserva.id);
+    const reservaIdsGrupo = miembros.map(m => Number(m.id));
     this.grupoPreviewData = {
       reserva_id: Number(reserva.id),
       es_grupal: esGrupal,
@@ -1338,35 +1456,119 @@ export class TimelineComponent implements AfterViewInit {
       labelSeccion: esGrupal
         ? (esCamping ? 'CAMPINGS DEL GRUPO' : (esFD ? 'ÁREAS DEL GRUPO' : 'HABITACIONES DEL GRUPO'))
         : (esCamping ? 'CAMPING ASIGNADO' : (esFD ? 'ÁREA ASIGNADA' : 'HABITACIÓN ASIGNADA')),
-      reservaIds: miembros.map(m => Number(m.id)),
+      reservaIds: reservaIdsGrupo,
       habitaciones: habsDetalle
     };
 
-    if (esGrupal) {
-      this.aplicarResaltadoGrupoEnTimeline(this.grupoPreviewData.reservaIds, true);
+    this.actualizarResaltadoGrupoActivo(reservaIdsGrupo);
+
+    const estimatedWidth = Math.min(335, window.innerWidth - 24);
+    const estimatedRows = esGrupal ? Math.ceil(habsDetalle.length / 2) : 1;
+    const estimatedHeight = Math.min(420, 265 + Math.min(4, estimatedRows) * 44);
+
+    this.grupoPreviewBodyMaxHeight = null;
+    this.aplicarPosicionGrupoPreview(anchorRect, mouseX, mouseY, estimatedWidth, estimatedHeight);
+    this.grupoPreviewVisible = true;
+    this.cdr.detectChanges();
+
+    // Recalcular con las dimensiones reales renderizadas en el DOM antes del pintado para nunca tapar el ítem
+    const popEl = this.grupoPopoverCard?.nativeElement;
+    if (popEl) {
+      const headerEl = popEl.querySelector('.grp-popover-header') as HTMLElement | null;
+      const headerHeight = headerEl ? headerEl.offsetHeight : 120;
+      const realWidth = popEl.offsetWidth || estimatedWidth;
+      const realHeight = popEl.offsetHeight || estimatedHeight;
+      this.aplicarPosicionGrupoPreview(anchorRect, mouseX, mouseY, realWidth, realHeight, headerHeight);
+      this.cdr.detectChanges();
+    }
+  }
+
+  private aplicarPosicionGrupoPreview(
+    anchorRect: DOMRect | null,
+    mouseX: number,
+    mouseY: number,
+    cardWidth: number,
+    cardHeight: number,
+    headerHeight: number = 120
+  ) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const margin = 12;
+    const gap = 16; // Separación suficiente para dejar libres los bordes de redimensión (.vis-drag-right / .vis-drag-left)
+    const maxViewportHeight = Math.max(180, vh - margin * 2);
+
+    this.grupoPreviewBodyMaxHeight = cardHeight > maxViewportHeight
+      ? `${Math.max(90, Math.floor(maxViewportHeight - headerHeight))}px`
+      : null;
+
+    const effectiveHeight = Math.min(cardHeight, maxViewportHeight);
+
+    const clampTop = (preferredTop: number): number => {
+      const maxTop = Math.max(margin, vh - effectiveHeight - margin);
+      return Math.max(margin, Math.min(preferredTop, maxTop));
+    };
+
+    if (!anchorRect) {
+      const rightFits = mouseX + gap + cardWidth <= vw - margin;
+      this.grupoPreviewPlacement = rightFits ? 'right' : 'left';
+      const left = rightFits
+        ? mouseX + gap
+        : Math.max(margin, mouseX - gap - cardWidth);
+      const top = clampTop(mouseY - 12);
+      this.grupoPreviewLeft = `${Math.round(left)}px`;
+      this.grupoPreviewTop = `${Math.round(top)}px`;
+      return;
     }
 
-    const cardWidth = 335;
-    const cardHeight = Math.min(350, 175 + Math.ceil(habsDetalle.length / 2) * 44);
+    const centerPanel = this.timelineContainer?.querySelector('.vis-panel.vis-center') as HTMLElement | null;
+    const centerRect = centerPanel ? centerPanel.getBoundingClientRect() : null;
 
-    let left = anchorRect ? (anchorRect.left + anchorRect.width / 2 - cardWidth / 2) : (mouseX - cardWidth / 2);
-    let top = anchorRect ? (anchorRect.bottom + 8) : (mouseY + 14);
+    const itemVisibleLeft = centerRect ? Math.max(anchorRect.left, centerRect.left) : anchorRect.left;
+    const itemVisibleRight = centerRect ? Math.min(anchorRect.right, centerRect.right) : anchorRect.right;
+    const endsInsidePanel = !centerRect || anchorRect.right <= centerRect.right + 4;
+    const startsInsidePanel = !centerRect || anchorRect.left >= centerRect.left - 4;
 
-    if (left + cardWidth > window.innerWidth - 12) {
-      left = window.innerWidth - cardWidth - 12;
+    let left: number;
+    let top: number;
+
+    // 1. PRIORIDAD PRINCIPAL: Lado derecho del ítem de la reserva
+    if (endsInsidePanel && itemVisibleRight + gap + cardWidth <= vw - margin) {
+      this.grupoPreviewPlacement = 'right';
+      left = itemVisibleRight + gap;
+      top = clampTop(anchorRect.top - 6);
     }
-    if (left < 12) {
-      left = 12;
+    // 2. RESPALDO LATERAL: Lado izquierdo del ítem (cuando la reserva está pegada al borde derecho de la pantalla)
+    else if (startsInsidePanel && itemVisibleLeft - gap - cardWidth >= margin) {
+      this.grupoPreviewPlacement = 'left';
+      left = itemVisibleLeft - gap - cardWidth;
+      top = clampTop(anchorRect.top - 6);
     }
+    // 3. RESPALDO PARA BARRAS MUY ANCHAS O PANTALLAS ESTRECHAS:
+    //    Hacia la derecha del cursor y estrictamente debajo o encima de la barra (sin superponerse nunca al ítem)
+    else {
+      left = Math.max(margin, Math.min(mouseX + 18, vw - cardWidth - margin));
+      const spaceBelow = vh - margin - (anchorRect.bottom + gap);
+      const spaceAbove = (anchorRect.top - gap) - margin;
 
-    if (top + cardHeight > window.innerHeight - 12 && anchorRect) {
-      top = Math.max(12, anchorRect.top - cardHeight - 8);
+      if (spaceBelow >= effectiveHeight || spaceBelow >= spaceAbove) {
+        this.grupoPreviewPlacement = 'below';
+        if (effectiveHeight > spaceBelow && spaceBelow >= 150) {
+          this.grupoPreviewBodyMaxHeight = `${Math.max(80, Math.floor(spaceBelow - headerHeight))}px`;
+        }
+        top = anchorRect.bottom + gap;
+      } else {
+        this.grupoPreviewPlacement = 'above';
+        let finalAboveHeight = effectiveHeight;
+        if (effectiveHeight > spaceAbove && spaceAbove >= 150) {
+          this.grupoPreviewBodyMaxHeight = `${Math.max(80, Math.floor(spaceAbove - headerHeight))}px`;
+          finalAboveHeight = spaceAbove;
+        }
+        top = Math.max(margin, anchorRect.top - finalAboveHeight - gap);
+      }
     }
 
     this.grupoPreviewLeft = `${Math.round(left)}px`;
     this.grupoPreviewTop = `${Math.round(top)}px`;
-    this.grupoPreviewVisible = true;
-    this.cdr.detectChanges();
   }
 
   mantenerGrupoPreview() {
@@ -1393,11 +1595,12 @@ export class TimelineComponent implements AfterViewInit {
     if (this.grupoPreviewHideTimer) {
       clearTimeout(this.grupoPreviewHideTimer);
     }
+    const delayMs = this.grupoPreviewVisible ? 280 : 70;
     this.grupoPreviewHideTimer = setTimeout(() => {
       if (!this.isMouseInsidePopover && this.cargandoPdfPopover === null) {
         this.cerrarGrupoPreviewInmediato();
       }
-    }, 320);
+    }, delayMs);
   }
 
   cerrarGrupoPreviewInmediato() {
@@ -1410,14 +1613,29 @@ export class TimelineComponent implements AfterViewInit {
       clearTimeout(this.grupoPreviewHideTimer);
       this.grupoPreviewHideTimer = null;
     }
-    if (this.grupoPreviewData?.reservaIds) {
-      this.aplicarResaltadoGrupoEnTimeline(this.grupoPreviewData.reservaIds, false);
-    }
+    this.actualizarResaltadoGrupoActivo([]);
     if (!this.grupoPreviewVisible && !this.grupoPreviewData) return;
     this.grupoPreviewVisible = false;
     this.grupoPreviewData = null;
     this.currentHoveredItemId = null;
     this.cdr.detectChanges();
+  }
+
+  private actualizarResaltadoGrupoActivo(nuevosIds: number[]) {
+    const prevSet = new Set(this.highlightedGrupoIds);
+    const nextSet = new Set(nuevosIds || []);
+
+    const idsParaQuitar = this.highlightedGrupoIds.filter(id => !nextSet.has(id));
+    const idsParaAgregar = (nuevosIds || []).filter(id => !prevSet.has(id));
+
+    if (idsParaQuitar.length > 0) {
+      this.aplicarResaltadoGrupoEnTimeline(idsParaQuitar, false);
+    }
+    if (idsParaAgregar.length > 0) {
+      this.aplicarResaltadoGrupoEnTimeline(idsParaAgregar, true);
+    }
+
+    this.highlightedGrupoIds = [...nextSet];
   }
 
   private aplicarResaltadoGrupoEnTimeline(reservaIds: number[], activo: boolean) {
