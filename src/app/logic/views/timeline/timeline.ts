@@ -128,9 +128,14 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
   private highlightedGrupoIds: number[] = [];
   private isMouseInsidePopover: boolean = false;
   private isPointerDownInTimeline: boolean = false;
+  private lastPointerItemId: number | null = null;
+  private lastPointerItemTimestamp: number = 0;
+  private abriendoEdicionItemGuard: boolean = false;
 
-  private readonly onTimelinePointerDownCapture = () => {
+  private readonly onTimelinePointerDownCapture = (ev: Event) => {
     this.isPointerDownInTimeline = true;
+    this.lastPointerItemId = this.obtenerReservaIdDesdeEvento(ev);
+    this.lastPointerItemTimestamp = Date.now();
     this.cerrarGrupoPreviewInmediato();
   };
 
@@ -635,24 +640,24 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
       },
 
       onAdd: (item, callback) => {
+        callback(null);
+        // En vis-timeline, al hacer doble clic en las franjas laterales celestes (.vis-drag-left / .vis-drag-right)
+        // de una reserva seleccionada, la librería dispara onAdd en vez de onUpdate. Redirigimos a edición con datos.
+        if (this.lastPointerItemId && (Date.now() - this.lastPointerItemTimestamp) < 1200) {
+          this.abrirEdicionReservaDesdeItem(this.lastPointerItemId);
+          return;
+        }
         let fechaInicio = moment(item.start);
         let fechaFin = moment(fechaInicio).add(1, 'days');
         const fechaIniFormateada = fechaInicio.format("YYYY-MM-DD");
         const fechaFinFormateada = fechaFin.format("YYYY-MM-DD");
-        callback(null);
         this.mostrarFormularioNuevo(fechaIniFormateada, fechaFinFormateada, item.group);
       },
       //---------- EVENTO ACTUALIZANDO ITEM -----------------------
       onUpdate: (item, callback) => {
-        this.cerrarGrupoPreviewInmediato();
-        this.item_original = this.items.get(item.id);//Se recupera el Item original para restablecer cuando se cancele la accion                
-        let fechaInicio = moment(item.start);
-        let fechaFin = moment(item.end);
-        this.fecha_inicio = fechaInicio.format("YYYY-MM-DD");
-        this.fecha_final = fechaFin.format("YYYY-MM-DD");
-
-        if (item.id) {
-          this.mostrarEditar(item.id);
+        callback(null);
+        if (item && item.id) {
+          this.abrirEdicionReservaDesdeItem(Number(item.id), item.start, item.end);
         }
       },
       // onRemove: (item, callback) => {
@@ -726,8 +731,14 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
       this.selectedItems = properties.items || [];
     });
 
-    this.timeLine.on('doubleClick', () => {
+    this.timeLine.on('doubleClick', (props: any) => {
       this.cerrarGrupoPreviewInmediato();
+      const clickedItemId = (props?.item && props.item !== 'hover-item')
+        ? Number(props.item)
+        : this.obtenerReservaIdDesdeEvento(props?.event);
+      if (clickedItemId) {
+        this.abrirEdicionReservaDesdeItem(clickedItemId);
+      }
     });
 
     this.timeLine.on('contextmenu', (props: any) => {
@@ -780,7 +791,7 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
       }
 
       const hoverTarget = mouseEv?.target as HTMLElement | null;
-      if (hoverTarget && typeof hoverTarget.closest === 'function' && hoverTarget.closest('.vis-drag-left, .vis-drag-right, .vis-delete')) {
+      if (hoverTarget && typeof hoverTarget.closest === 'function' && hoverTarget.closest('.vis-delete')) {
         if (!this.isMouseInsidePopover) {
           this.cerrarGrupoPreviewInmediato();
         }
@@ -1076,6 +1087,59 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
 
   }
 
+  private obtenerReservaIdDesdeEvento(ev?: any): number | null {
+    if (!ev) return null;
+    const rawEvent: Event | undefined = ev.srcEvent || ev;
+    const target = (rawEvent?.target || ev?.target) as any;
+    if (!target) return null;
+
+    const directItem = target.dragLeftItem || target.dragRightItem || target.dragCenterItem || target['vis-item'];
+    if (directItem && directItem.id && directItem.id !== 'hover-item') {
+      const numId = Number(directItem.id);
+      if (!isNaN(numId) && numId > 0) return numId;
+    }
+
+    if (typeof target.closest === 'function') {
+      const boxEl = target.closest('.vis-item') as any;
+      const boxItem = boxEl?.['vis-item'];
+      if (boxItem && boxItem.id && boxItem.id !== 'hover-item') {
+        const numId = Number(boxItem.id);
+        if (!isNaN(numId) && numId > 0) return numId;
+      }
+    }
+
+    if (this.timeLine && rawEvent) {
+      try {
+        const props = this.timeLine.getEventProperties(rawEvent);
+        if (props && props.item && props.item !== 'hover-item') {
+          const numId = Number(props.item);
+          if (!isNaN(numId) && numId > 0) return numId;
+        }
+      } catch {
+        // Ignorar si el evento sintético no es compatible con getEventProperties
+      }
+    }
+
+    return null;
+  }
+
+  private abrirEdicionReservaDesdeItem(itemId: number, startOverride?: any, endOverride?: any) {
+    if (!itemId || this.abriendoEdicionItemGuard) return;
+    const itemActual = this.items?.get ? this.items.get(itemId) : null;
+    if (!itemActual) return;
+
+    this.abriendoEdicionItemGuard = true;
+    setTimeout(() => {
+      this.abriendoEdicionItemGuard = false;
+    }, 400);
+
+    this.cerrarGrupoPreviewInmediato();
+    this.item_original = itemActual;
+    this.fecha_inicio = moment(startOverride ?? itemActual.start).format('YYYY-MM-DD');
+    this.fecha_final = moment(endOverride ?? itemActual.end).format('YYYY-MM-DD');
+    this.mostrarEditar(Number(itemId));
+  }
+
   mostrarEditar(reserva_id: number) {
     forkJoin({
       response: this.reservaService.mostrar(reserva_id),
@@ -1340,7 +1404,7 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
     }
 
     const rawTarget = event?.target as HTMLElement | null;
-    if (rawTarget && typeof rawTarget.closest === 'function' && rawTarget.closest('.vis-drag-left, .vis-drag-right, .vis-delete')) {
+    if (rawTarget && typeof rawTarget.closest === 'function' && rawTarget.closest('.vis-delete')) {
       return;
     }
 
