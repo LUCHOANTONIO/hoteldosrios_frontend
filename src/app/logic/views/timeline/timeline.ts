@@ -1429,9 +1429,8 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    // Resaltado fosforescente inmediato al pasar el mouse (individual: el propio ítem; grupal: todos los ítems del grupo)
-    const miembrosIds = this.getHabitacionesGrupo(reserva).map(m => Number(m.id));
-    this.actualizarResaltadoGrupoActivo(miembrosIds);
+    // Resaltado fosforescente inmediato al pasar el mouse (solo el ítem actual)
+    this.actualizarResaltadoGrupoActivo([Number(reserva.id)]);
 
     // Si ya está mostrando el mismo item, solo mantenerlo activo
     if (this.grupoPreviewVisible && this.currentHoveredItemId === itemId) {
@@ -1568,7 +1567,7 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
       habitaciones: habsDetalle
     };
 
-    this.actualizarResaltadoGrupoActivo(reservaIdsGrupo);
+    this.actualizarResaltadoGrupoActivo([Number(reserva.id)]);
 
     const estimatedWidth = Math.min(335, window.innerWidth - 24);
     const estimatedRows = esGrupal ? Math.ceil(habsDetalle.length / 2) : 1;
