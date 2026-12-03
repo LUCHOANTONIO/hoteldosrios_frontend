@@ -123,25 +123,34 @@ export class CompletarPagoFormComponent implements OnInit {
     });
   }
 
+  private redondearMoneda(valor: any): number {
+    if (valor === null || valor === undefined || valor === '') return 0;
+    const limpio = typeof valor === 'string' ? valor.replace(',', '.') : valor;
+    const num = Number(limpio);
+    if (isNaN(num)) return 0;
+    const redondeado = Math.round((num + Number.EPSILON) * 100) / 100;
+    return redondeado === 0 ? 0 : redondeado;
+  }
+
   isAllPaid(): boolean {
     const detalles = this.balance()?.detalles;
     if (!detalles || detalles.length === 0) return false;
-    return detalles.every((item: any) => Number(item.saldo) <= 0);
+    return detalles.every((item: any) => this.redondearMoneda(item.saldo) <= 0);
   }
 
   isItemChecked(item: any): boolean {
-    if (Number(item.saldo) <= 0) {
+    if (this.redondearMoneda(item.saldo) <= 0) {
       return true;
     }
     return this.selectedTransacciones.some(t => t.id === item.id);
   }
 
   isItemSelectedActive(item: any): boolean {
-    return Number(item.saldo) > 0 && this.selectedTransacciones.some(t => t.id === item.id);
+    return this.redondearMoneda(item.saldo) > 0 && this.selectedTransacciones.some(t => t.id === item.id);
   }
 
   onMontoChange(valor?: any) {
-    const monto = Number(this.transaccion_pago.monto) || 0;
+    const monto = this.redondearMoneda(this.transaccion_pago.monto);
     this.selectedTransacciones = [];
 
     if (monto <= 0) {
@@ -152,7 +161,7 @@ export class CompletarPagoFormComponent implements OnInit {
     }
 
     const detalles = this.balance()?.detalles || [];
-    const pendientes = detalles.filter((d: any) => Number(d.saldo) > 0);
+    const pendientes = detalles.filter((d: any) => this.redondearMoneda(d.saldo) > 0);
 
     let restante = monto;
     const transaccionesParaPago: any[] = [];
@@ -162,8 +171,8 @@ export class CompletarPagoFormComponent implements OnInit {
       if (restante <= 0) {
         break;
       }
-      const saldoItem = Number(item.saldo);
-      const cubierto = Math.min(restante, saldoItem);
+      const saldoItem = this.redondearMoneda(item.saldo);
+      const cubierto = this.redondearMoneda(Math.min(restante, saldoItem));
 
       this.selectedTransacciones.push(item);
       transaccionesParaPago.push({
@@ -173,7 +182,7 @@ export class CompletarPagoFormComponent implements OnInit {
       });
       detallesNombres.push(item.detalle);
 
-      restante -= cubierto;
+      restante = this.redondearMoneda(restante - cubierto);
     }
 
     this.transaccion_pago.transacciones = transaccionesParaPago;
@@ -188,7 +197,7 @@ export class CompletarPagoFormComponent implements OnInit {
   }
 
   toggleSeleccion(item: any) {
-    if (Number(item.saldo) <= 0) {
+    if (this.redondearMoneda(item.saldo) <= 0) {
       return;
     }
     const idx = this.selectedTransacciones.findIndex(t => t.id === item.id);
@@ -214,8 +223,8 @@ export class CompletarPagoFormComponent implements OnInit {
     const transaccionesParaPago: any[] = [];
 
     for (const item of this.selectedTransacciones) {
-      const saldoItem = Number(item.saldo);
-      totalSeleccionado += saldoItem;
+      const saldoItem = this.redondearMoneda(item.saldo);
+      totalSeleccionado = this.redondearMoneda(totalSeleccionado + saldoItem);
       transaccionesParaPago.push({
         transaccion_id: item.id,
         monto: saldoItem,
@@ -223,7 +232,7 @@ export class CompletarPagoFormComponent implements OnInit {
       });
     }
 
-    this.transaccion_pago.monto = Math.round(totalSeleccionado * 100) / 100;
+    this.transaccion_pago.monto = totalSeleccionado;
     this.transaccion_pago.transacciones = transaccionesParaPago;
     this.transaccion_pago.transaccion_id = transaccionesParaPago[0]?.transaccion_id || null;
     if (this.selectedTransacciones.length > 1) {
@@ -236,7 +245,7 @@ export class CompletarPagoFormComponent implements OnInit {
   }
 
   generarTransaccionesParaPago(userGlosa: string): any[] {
-    const monto = Number(this.transaccion_pago.monto) || 0;
+    const monto = this.redondearMoneda(this.transaccion_pago.monto);
     let restante = monto;
     const transacciones: any[] = [];
 
@@ -244,8 +253,8 @@ export class CompletarPagoFormComponent implements OnInit {
 
     for (const item of this.selectedTransacciones) {
       if (restante <= 0) break;
-      const saldoItem = Number(item.saldo);
-      const cubierto = Math.min(restante, saldoItem);
+      const saldoItem = this.redondearMoneda(item.saldo);
+      const cubierto = this.redondearMoneda(Math.min(restante, saldoItem));
 
       let itemDetalle = '';
       if (cleanGlosa) {
@@ -260,11 +269,11 @@ export class CompletarPagoFormComponent implements OnInit {
 
       transacciones.push({
         transaccion_id: item.id,
-        monto: Math.round(cubierto * 100) / 100,
+        monto: cubierto,
         detalle: itemDetalle
       });
 
-      restante -= cubierto;
+      restante = this.redondearMoneda(restante - cubierto);
     }
 
     return transacciones;
@@ -276,16 +285,17 @@ export class CompletarPagoFormComponent implements OnInit {
           return;
       }
       if (f.valid) {             
-          const montoNum = Number(this.transaccion_pago.monto);
-          if (!this.transaccion_pago.monto || montoNum <= 0) {
+          const montoNum = this.redondearMoneda(this.transaccion_pago.monto);
+          if (this.transaccion_pago.monto === null || this.transaccion_pago.monto === undefined || montoNum <= 0) {
               this.alertService.show("El monto debe ser mayor a cero", { duration: 3000, type: 'info' });
               return;
           }
-          const saldoTotal = Number(this.balance()?.saldo) || 0;
+          const saldoTotal = this.redondearMoneda(this.balance()?.saldo);
           if (montoNum > saldoTotal) {
               this.alertService.show(`El monto no puede superar el saldo pendiente total de Bs. ${saldoTotal.toFixed(2)}`, { duration: 4000, type: 'info' });
               return;
           }
+          this.transaccion_pago.monto = montoNum;
 
           const userGlosa = (this.transaccion_pago.detalle || '').trim();
           this.transaccion_pago.transacciones = this.generarTransaccionesParaPago(userGlosa);
