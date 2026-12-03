@@ -109,6 +109,9 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
     titular: string;
     fechas: string;
     usuario_alta: string;
+    cantidad_adulto: number;
+    cantidad_ninio: number;
+    notas: string[];
     currentHabitacionId: number;
     labelPlural: string;
     labelSeccion: string;
@@ -1176,14 +1179,8 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
         });
 
         dialogRef.afterClosed().subscribe(result => {
-
-          if (!result) { return; }
-
           let executeActionReserva = this.comunicacionService.executeActionReserva();
-          if (executeActionReserva == false) {
-            this.items.update(this.item_original);
-            this.timeLine.redraw();
-          } else {
+          if (executeActionReserva) {
             this.reservaService.listar().subscribe({
               next: (res) => {
                 if (res && res.dato) {
@@ -1192,7 +1189,13 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
                 }
               }
             });
+            return;
           }
+
+          if (!result) { return; }
+
+          this.items.update(this.item_original);
+          this.timeLine.redraw();
         });
       },
     });
@@ -1500,6 +1503,44 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
       ? `${titularNombre} • ${fechasTexto}`
       : `Fechas: ${fechasTexto}`;
 
+    let totalAdultos = 0;
+    let totalNinios = 0;
+    miembros.forEach(m => {
+      totalAdultos += Number(m.cantidad_adulto || 0);
+      totalNinios += Number(m.cantidad_ninio || 0);
+    });
+    if (totalAdultos <= 0 && totalNinios <= 0) {
+      const fallbackHuespedes = miembros.reduce((acc, m) => acc + Number((m as any).cantidad_huesped || 0), 0);
+      totalAdultos = fallbackHuespedes > 0 ? fallbackHuespedes : 1;
+    }
+
+    const notasLista: string[] = [];
+    const notasVistas = new Set<string>();
+    const registrarNota = (txt: string) => {
+      const limpio = (txt || '').trim();
+      if (!limpio) return;
+      const key = limpio.toLowerCase();
+      if (!notasVistas.has(key)) {
+        notasVistas.add(key);
+        notasLista.push(limpio);
+      }
+    };
+
+    const ordenMiembros = [
+      reserva,
+      ...miembros.filter(m => Number(m.id) !== Number(reserva.id))
+    ];
+
+    ordenMiembros.forEach(m => {
+      const rawNotas = String(m.notas_texto || '');
+      if (rawNotas) {
+        rawNotas.split(' || ').forEach(parte => registrarNota(parte));
+      }
+      if (m.detalle) {
+        registrarNota(m.detalle);
+      }
+    });
+
     this.currentHoveredItemId = Number(reserva.id);
     const reservaIdsGrupo = miembros.map(m => Number(m.id));
     this.grupoPreviewData = {
@@ -1513,6 +1554,9 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
       titular: titularNombre,
       fechas: fechasTexto,
       usuario_alta: usuarioReserva,
+      cantidad_adulto: totalAdultos,
+      cantidad_ninio: totalNinios,
+      notas: notasLista,
       currentHabitacionId: Number(reserva.habitacion_id),
       labelPlural: esCamping
         ? (habsDetalle.length === 1 ? 'camping' : 'campings')

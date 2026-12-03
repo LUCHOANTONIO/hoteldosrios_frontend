@@ -190,6 +190,21 @@
       </div>
 
       <div class="grp-detail-item">
+        <mat-icon class="detail-icon">people</mat-icon>
+        <span class="detail-label">Personas:</span>
+        <div class="grp-pax-pills">
+          <span class="pax-pill pax-adult">
+            <mat-icon>person</mat-icon>
+            {{ grupoPreviewData.cantidad_adulto }} {{ grupoPreviewData.cantidad_adulto === 1 ? 'Adulto' : 'Adultos' }}
+          </span>
+          <span class="pax-pill pax-child">
+            <mat-icon>child_care</mat-icon>
+            {{ grupoPreviewData.cantidad_ninio }} {{ grupoPreviewData.cantidad_ninio === 1 ? 'Niño' : 'Niños' }}
+          </span>
+        </div>
+      </div>
+
+      <div class="grp-detail-item">
         <mat-icon class="detail-icon">verified_user</mat-icon>
         <span class="detail-label">Reservó:</span>
         <span class="detail-value highlight-user">{{ grupoPreviewData.usuario_alta || 'No especificado' }}</span>
@@ -220,6 +235,18 @@
         </div>
         <span *ngIf="grupoPreviewData.es_grupal && h.habitacion_id === grupoPreviewData.currentHabitacionId" class="grp-current-dot" title="Ubicación actual"></span>
       </button>
+    </div>
+
+    <div *ngIf="grupoPreviewData.notas && grupoPreviewData.notas.length > 0" class="grp-notes-box">
+      <div class="grp-notes-header">
+        <mat-icon>chat</mat-icon>
+        <span>{{ grupoPreviewData.notas.length === 1 ? 'NOTA / MENSAJE' : 'NOTAS / MENSAJES (' + grupoPreviewData.notas.length + ')' }}</span>
+      </div>
+      <div class="grp-notes-list">
+        <div *ngFor="let notaTxt of grupoPreviewData.notas" class="grp-note-item">
+          {{ notaTxt }}
+        </div>
+      </div>
     </div>
 
     <div class="grp-popover-actions">

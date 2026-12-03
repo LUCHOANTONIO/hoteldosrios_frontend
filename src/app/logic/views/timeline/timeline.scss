@@ -1047,6 +1047,50 @@
           color: #ffffff;
         }
       }
+
+      .grp-pax-pills {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+
+        .pax-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+          padding: 1px 7px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 700;
+          line-height: 1.35;
+
+          mat-icon {
+            font-size: 13px;
+            width: 13px;
+            height: 13px;
+          }
+
+          &.pax-adult {
+            background: rgba(59, 130, 246, 0.28);
+            border: 1px solid rgba(147, 197, 253, 0.45);
+            color: #ffffff;
+
+            mat-icon {
+              color: #93c5fd;
+            }
+          }
+
+          &.pax-child {
+            background: rgba(16, 185, 129, 0.24);
+            border: 1px solid rgba(110, 231, 183, 0.45);
+            color: #ecfdf5;
+
+            mat-icon {
+              color: #6ee7b7;
+            }
+          }
+        }
+      }
     }
   }
 
@@ -1164,6 +1208,57 @@
         border-radius: 50%;
         background: #2563eb;
         flex-shrink: 0;
+      }
+    }
+
+    .grp-notes-box {
+      margin-top: 8px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-left: 3px solid #f59e0b;
+
+      .grp-notes-header {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 10px;
+        font-weight: 800;
+        color: #b45309;
+        letter-spacing: 0.4px;
+        margin-bottom: 4px;
+
+        mat-icon {
+          font-size: 13px;
+          width: 13px;
+          height: 13px;
+          color: #d97706;
+          flex-shrink: 0;
+        }
+      }
+
+      .grp-notes-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        max-height: 74px;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+
+      .grp-note-item {
+        font-size: 11.5px;
+        font-weight: 500;
+        color: #78350f;
+        line-height: 1.35;
+        white-space: pre-wrap;
+        word-break: break-word;
+
+        &:not(:last-child) {
+          padding-bottom: 4px;
+          border-bottom: 1px dashed rgba(217, 119, 6, 0.25);
+        }
       }
     }
 

@@ -38,6 +38,7 @@ export class ReservaModel {
     cantidad_ninio: number = 0;
     precio_unit_ninio: number = 0;
     tiene_mensaje: boolean = false;
+    notas_texto?: string = "";
     is_externo: number = 0;
     is_transporte: number | boolean = 0;
     usuario_alta_id: number | null = null;
