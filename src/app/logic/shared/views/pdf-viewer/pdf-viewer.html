@@ -37,7 +37,7 @@
                 <p>Compatible con Safari en iPhone / iPad. Puedes descargar o guardar el archivo PDF directamente en tu dispositivo.</p>
 
                 <div class="ios-actions">
-                    <a mat-flat-button color="primary" class="btn-action-primary" [class.is-downloading]="descargando" [href]="pdfSafeUrl" [attr.download]="nombre_archivo" target="_blank" rel="noopener noreferrer" (click)="iniciarSpinnerDescarga()">
+                    <a mat-flat-button color="primary" class="btn-action-primary" [class.is-downloading]="descargando" [href]="pdfDownloadUrl" [attr.download]="nombre_archivo" target="_blank" rel="noopener noreferrer" (click)="iniciarSpinnerDescarga()">
                         @if (descargando) {
                             <mat-spinner diameter="20" class="spinner-white"></mat-spinner>
                         } @else {

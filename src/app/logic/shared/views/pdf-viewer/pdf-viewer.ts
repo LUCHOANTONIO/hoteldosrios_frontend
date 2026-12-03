@@ -1,6 +1,6 @@
 import { Component, Inject, OnDestroy } from '@angular/core';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { DomSanitizer, SafeResourceUrl, SafeUrl } from '@angular/platform-browser';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,6 +15,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 })
 export class PdfViewerComponent implements OnDestroy {
   pdfSafeUrl: SafeResourceUrl | null = null;
+  pdfDownloadUrl: SafeUrl | null = null;
   titulo_documento: string;
   nombre_archivo: string;
   isIOS: boolean = false;
@@ -74,6 +75,7 @@ export class PdfViewerComponent implements OnDestroy {
 
       this.blobUrl = URL.createObjectURL(this.pdfBlob);
       this.pdfSafeUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.blobUrl);
+      this.pdfDownloadUrl = this.sanitizer.bypassSecurityTrustUrl(this.blobUrl);
       this.canNativeShare = this.checkNativeShareSupport();
     } catch {
       this.pdfError = true;
