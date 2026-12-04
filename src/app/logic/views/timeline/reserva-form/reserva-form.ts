@@ -1244,7 +1244,8 @@ export class ReservaFormComponent {
     this.dialogVoucherRef = this.dialog.open(PdfViewerComponent, {
       width: isMobile ? '96vw' : '50vw',
       maxWidth: '96vw',
-      height: isMobile ? '85vh' : '80vh',
+      height: isMobile ? '85dvh' : '80dvh',
+      maxHeight: '92dvh',
       data: { pdf_base64, titulo_documento },
       disableClose: true,
     });

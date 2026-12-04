@@ -116,9 +116,11 @@ export class CuentaCobrarComponent implements AfterViewInit {
   }
 
   private cargarVisorPdf(pdf_base64: string, titulo_documento: string): void {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 850;
     this.dialog.open(PdfViewerComponent, {
-      width: "1000px",
-      maxWidth: "95vw",
+      width: isMobile ? '96vw' : '1000px',
+      maxWidth: '96vw',
+      height: isMobile ? '85vh' : '82vh',
       disableClose: false,
       data: { pdf_base64, titulo_documento },
     });

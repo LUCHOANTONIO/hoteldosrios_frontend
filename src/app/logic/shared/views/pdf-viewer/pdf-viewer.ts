@@ -26,11 +26,13 @@ export class PdfViewerComponent implements OnDestroy {
   readonly titulo_documento: string;
   readonly nombre_archivo: string;
   readonly isIOS: boolean;
+  readonly isMobileOrTablet: boolean;
 
   pdfSafeUrl: SafeResourceUrl | null = null;
   pdfError = false;
   descargando = false;
 
+  private pdfBlob: Blob | null = null;
   private blobUrl: string | null = null;
   private spinnerTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
@@ -42,15 +44,21 @@ export class PdfViewerComponent implements OnDestroy {
     this.titulo_documento = this.data?.titulo_documento?.trim() || DEFAULT_DOCUMENT_TITLE;
     this.nombre_archivo = this.construirNombreArchivo(this.titulo_documento);
     this.isIOS = this.detectarIOS();
+    this.isMobileOrTablet = this.detectarMovilOTablet();
     this.inicializarPdf();
   }
 
-  descargarPdf(): void {
-    if (!this.blobUrl || this.descargando) {
+  async descargarPdf(): Promise<void> {
+    if (!this.blobUrl || !this.pdfBlob || this.descargando) {
       return;
     }
 
     this.mostrarEstadoDescargaTemporal();
+
+    if (this.isIOS && await this.intentarCompartirEnIOS(this.pdfBlob, this.nombre_archivo, this.titulo_documento)) {
+      return;
+    }
+
     this.dispararDescargaArchivo(this.blobUrl, this.nombre_archivo);
   }
 
@@ -70,6 +78,7 @@ export class PdfViewerComponent implements OnDestroy {
       return;
     }
 
+    this.pdfBlob = pdfBlob;
     this.blobUrl = URL.createObjectURL(pdfBlob);
     this.pdfSafeUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.blobUrl);
   }
@@ -94,12 +103,35 @@ export class PdfViewerComponent implements OnDestroy {
   private dispararDescargaArchivo(url: string, nombreArchivo: string): void {
     const link = document.createElement('a');
     link.href = url;
-    link.download = nombreArchivo;
+    link.setAttribute('download', nombreArchivo);
+    if (this.isIOS) {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
     link.style.display = 'none';
 
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  }
+
+  private async intentarCompartirEnIOS(blob: Blob, nombreArchivo: string, titulo: string): Promise<boolean> {
+    const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { canShare?: (data?: ShareData) => boolean }) : null;
+    if (!nav || typeof nav.share !== 'function' || typeof File === 'undefined') {
+      return false;
+    }
+
+    const file = new File([blob], nombreArchivo, { type: PDF_MIME_TYPE, lastModified: Date.now() });
+    if (nav.canShare && !nav.canShare({ files: [file] })) {
+      return false;
+    }
+
+    try {
+      await nav.share({ files: [file], title: titulo });
+      return true;
+    } catch (err: unknown) {
+      return err instanceof Error && err.name === 'AbortError';
+    }
   }
 
   private mostrarEstadoDescargaTemporal(): void {
@@ -146,5 +178,17 @@ export class PdfViewerComponent implements OnDestroy {
 
     const ua = navigator.userAgent || '';
     return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  private detectarMovilOTablet(): boolean {
+    if (this.isIOS) {
+      return true;
+    }
+    if (typeof navigator === 'undefined') {
+      return false;
+    }
+
+    const ua = navigator.userAgent || '';
+    return /Android|webOS|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(ua);
   }
 }

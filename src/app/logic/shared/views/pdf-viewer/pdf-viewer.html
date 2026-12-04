@@ -26,7 +26,7 @@
             <h3>No se pudo cargar el documento</h3>
             <p>El archivo PDF no se encuentra disponible o tiene un formato inválido.</p>
         </div>
-    } @else if (isIOS) {
+    } @else if (isMobileOrTablet) {
         <div class="pdf-fallback-container ios-pdf-container">
             <div class="ios-pdf-card">
                 <div class="ios-pdf-badge">
@@ -34,7 +34,7 @@
                 </div>
                 <h3>{{ titulo_documento }}</h3>
                 <span class="ios-filename">{{ nombre_archivo }}</span>
-                <p>Compatible con Safari en iPhone / iPad. Puedes descargar el archivo PDF directamente en tu dispositivo.</p>
+                <p>Puedes descargar el archivo PDF directamente en tu dispositivo.</p>
 
                 <div class="ios-actions">
                     <button mat-flat-button color="primary" type="button" class="btn-action-primary" [disabled]="descargando" (click)="descargarPdf()">

@@ -1852,7 +1852,8 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
     this.dialog.open(PdfViewerComponent, {
       width: isMobile ? '96vw' : '55vw',
       maxWidth: '96vw',
-      height: isMobile ? '85vh' : '82vh',
+      height: isMobile ? '85dvh' : '82dvh',
+      maxHeight: '92dvh',
       data: { pdf_base64, titulo_documento },
       disableClose: true
     });
