@@ -11,7 +11,6 @@ import { RegionalComponent } from './views/regional/regional';
 
 export const BASE_ROUTES: Routes = [
     {path: '', redirectTo:'login', pathMatch : 'full'},
-    {path:'***',redirectTo:'login', pathMatch : 'full'},
     {path:'login',component:LoginComponent},
     {path:'passwordupdate',component:CambioPasswordComponent,canActivate:[authGuard]},
     {path:'seguridad/roles',component:RolComponent,canActivate:[authGuard]},
