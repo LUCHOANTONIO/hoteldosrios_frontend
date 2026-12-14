@@ -825,6 +825,9 @@ export class ReservaFormComponent {
       if (this.isFullDay()) {
         this.reserva.fecha_fin = this.reserva.fecha_ini;
       }
+      if (!this.validarDisponibilidadHabitacionesSeleccionadas()) {
+        return;
+      }
       this.botonGuardarDirectiva.deshabilitarFormBoton();
       if (this.reserva.id > 0) {
         this.modificarReserva();
@@ -848,6 +851,8 @@ export class ReservaFormComponent {
 
     const payload: any = {
       ...this.reserva,
+      fecha_ini: moment(this.reserva.fecha_ini).format('YYYY-MM-DD'),
+      fecha_fin: moment(this.reserva.fecha_fin).format('YYYY-MM-DD'),
       email: this.reserva.correo || (this.reserva as any).email || '',
       cantidad: 1,
       precio_unitario: totalBase,
@@ -1058,6 +1063,8 @@ export class ReservaFormComponent {
 
     const payload: any = {
       ...this.reserva,
+      fecha_ini: moment(this.reserva.fecha_ini).format('YYYY-MM-DD'),
+      fecha_fin: moment(this.reserva.fecha_fin).format('YYYY-MM-DD'),
       email: this.reserva.correo || (this.reserva as any).email || '',
       cantidad: 1,
       precio_unitario: totalBase,
@@ -1918,6 +1925,61 @@ export class ReservaFormComponent {
 
   cerrarComprobanteModal(): void {
     this.mostrarComprobanteModal = false;
+  }
+
+  private validarDisponibilidadHabitacionesSeleccionadas(): boolean {
+    const newIni = moment(this.reserva.fecha_ini).format('YYYY-MM-DD');
+    const newFin = moment(this.reserva.fecha_fin).format('YYYY-MM-DD');
+
+    if (newFin < newIni) {
+      this.alertService.show('La fecha final no puede ser menor a la fecha inicial.', { duration: 5000, type: 'warning' });
+      return false;
+    }
+
+    const habIds = (this.reserva.habitacion_ids && this.reserva.habitacion_ids.length > 0)
+      ? Array.from(new Set(this.reserva.habitacion_ids.map(id => Number(id))))
+      : [Number(this.reserva.habitacion_id)];
+
+    const currentReservaId = Number(this.reserva.id) || 0;
+    const currentGrupoId = Number(this.reserva.grupo_id) || 0;
+
+    for (const habId of habIds) {
+      if (!habId) continue;
+      const habObj = this.habitaciones?.find(h => Number(h.id) === habId);
+      if (habObj && (this.isFullDay(habObj) || this.isCamping(habObj))) {
+        continue;
+      }
+
+      const ocupada = (this.reservas || []).some((r: any) => {
+        if (Number(r.habitacion_id) !== habId) return false;
+        const estadoId = Number(r.estado_reserva_id);
+        if (estadoId !== 1 && estadoId !== 2) return false;
+
+        if (currentReservaId > 0) {
+          if (Number(r.id) === currentReservaId) return false;
+          if (currentGrupoId > 0 && Number(r.grupo_id) === currentGrupoId) return false;
+        }
+
+        const exIni = moment(r.fecha_ini).format('YYYY-MM-DD');
+        const exFin = moment(r.fecha_fin).format('YYYY-MM-DD');
+
+        if (newIni === newFin) {
+          return exIni <= newIni && exFin >= newIni;
+        }
+        if (exIni === exFin) {
+          return exIni >= newIni && exIni <= newFin;
+        }
+        return exIni < newFin && exFin > newIni;
+      });
+
+      if (ocupada) {
+        const nro = habObj?.nro_habitacion || habId;
+        this.alertService.show(`La habitación ${nro} no está disponible en las fechas indicadas.`, { duration: 5000, type: 'warning' });
+        return false;
+      }
+    }
+
+    return true;
   }
 
 }
