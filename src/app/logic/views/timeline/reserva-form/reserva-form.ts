@@ -172,6 +172,13 @@ export class ReservaFormComponent {
   //Comprobante              
   dialogVoucherRef: any;
 
+  // Comprobante de Pago (Imagen)
+  comprobanteFile: File | null = null;
+  comprobantePreviewUrl: string | null = null;
+  comprobanteNombre: string = '';
+  mostrarComprobanteModal: boolean = false;
+  eliminarComprobanteFlag: boolean = false;
+
   // Informacion de Pago Registrado
   pagoRegistradoInfo: {
     id?: number | null;
@@ -310,6 +317,12 @@ export class ReservaFormComponent {
       }
 
       if (this.reserva.id > 0) {
+        if (this.reserva.comprobante_pago_base64) {
+          this.comprobantePreviewUrl = this.reserva.comprobante_pago_base64;
+        }
+        if (this.reserva.comprobante_pago) {
+          this.comprobanteNombre = this.reserva.comprobante_pago;
+        }
         let habitacionIds: number[] = [];
 
         // 1. Si viene habitacion_ids desde backend (getAllReservaById)
@@ -777,6 +790,10 @@ export class ReservaFormComponent {
           }
         }
       }
+      if ((!this.reserva.id || this.reserva.id <= 0) && !this.comprobanteFile) {
+        this.alertService.show("Debe cargar comprobante de pago", { duration: 5000, type: 'warning' });
+        return;
+      }
       if (this.tipo_reserva === 'grupal') {
         if (!this.selectedHabitaciones || this.selectedHabitaciones.length === 0) {
           let msg = "Debe seleccionar al menos una habitación para la reserva grupal";
@@ -845,7 +862,15 @@ export class ReservaFormComponent {
       detalle_anticipo: (Number(this.reserva.anticipo) > 0) ? (this.reserva.detalle_anticipo || '') : ''
     };
 
-    this.reservaService.crear(payload).subscribe({
+    let requestPayload: ReservaModel | FormData = payload;
+    if (this.comprobanteFile) {
+      const formData = new FormData();
+      formData.append('data_json', JSON.stringify(payload));
+      formData.append('comprobante_pago_imagen', this.comprobanteFile, this.comprobanteFile.name);
+      requestPayload = formData;
+    }
+
+    this.reservaService.crear(requestPayload).subscribe({
       next: (res) => {
         if (res.correcto) {
           let data: any = {};
@@ -859,6 +884,14 @@ export class ReservaFormComponent {
           } else if (data.reservas && data.reservas.length > 0) {
             this.reserva = data.reservas[0] as ReservaModel;
           }
+          if (this.reserva.comprobante_pago_base64) {
+            this.comprobantePreviewUrl = this.reserva.comprobante_pago_base64;
+          } else if (!this.reserva.comprobante_pago) {
+            this.comprobantePreviewUrl = null;
+          }
+          this.comprobanteNombre = this.reserva.comprobante_pago || '';
+          this.comprobanteFile = null;
+          this.eliminarComprobanteFlag = false;
           this.normalizarPreciosReserva();
           this.calcularTotal();
           if (this.is_externo) {
@@ -1039,10 +1072,20 @@ export class ReservaFormComponent {
       forma_pago_id: formaPagoEditada,
       anticipo: anticipoIngresado,
       anticipo_editado: true,
-      detalle_anticipo: detalleEditado
+      detalle_anticipo: detalleEditado,
+      eliminar_comprobante: this.eliminarComprobanteFlag
     };
 
-    this.reservaService.modificar(payload).subscribe({
+    let requestPayload: ReservaModel | FormData = payload;
+    if (this.comprobanteFile) {
+      const formData = new FormData();
+      formData.append('_method', 'PUT');
+      formData.append('data_json', JSON.stringify(payload));
+      formData.append('comprobante_pago_imagen', this.comprobanteFile, this.comprobanteFile.name);
+      requestPayload = formData;
+    }
+
+    this.reservaService.modificar(requestPayload, this.reserva.id).subscribe({
       next: (res) => {
         if (res.correcto) {
           let data: any = {};
@@ -1056,6 +1099,14 @@ export class ReservaFormComponent {
           } else if (data.reservas && data.reservas.length > 0) {
             this.reserva = data.reservas[0] as ReservaModel;
           }
+          if (this.reserva.comprobante_pago_base64) {
+            this.comprobantePreviewUrl = this.reserva.comprobante_pago_base64;
+          } else if (!this.reserva.comprobante_pago) {
+            this.comprobantePreviewUrl = null;
+          }
+          this.comprobanteNombre = this.reserva.comprobante_pago || '';
+          this.comprobanteFile = null;
+          this.eliminarComprobanteFlag = false;
           this.normalizarPreciosReserva();
           this.calcularTotal();
           if (this.is_externo) {
@@ -1811,6 +1862,62 @@ export class ReservaFormComponent {
         console.error("Error al consultar pagos de reserva:", err);
       }
     });
+  }
+
+  onComprobanteSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (!input.files || input.files.length === 0) {
+      return;
+    }
+    const file = input.files[0];
+
+    if (!file.type || !file.type.startsWith('image/')) {
+      this.alertService.show('Solo se permiten archivos de imagen (JPG, PNG, WEBP, etc.)', { duration: 4000, type: 'warning' });
+      input.value = '';
+      return;
+    }
+
+    const maxSizeBytes = 5 * 1024 * 1024;
+    if (file.size > maxSizeBytes) {
+      this.alertService.show('La imagen del comprobante no debe superar los 5 MB', { duration: 4000, type: 'warning' });
+      input.value = '';
+      return;
+    }
+
+    this.comprobanteFile = file;
+    this.comprobanteNombre = file.name;
+    this.eliminarComprobanteFlag = false;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      this.comprobantePreviewUrl = reader.result as string;
+      this.cdr.detectChanges();
+    };
+    reader.readAsDataURL(file);
+  }
+
+  eliminarComprobante(input?: HTMLInputElement): void {
+    this.comprobanteFile = null;
+    this.comprobantePreviewUrl = null;
+    this.comprobanteNombre = '';
+    if (this.reserva && this.reserva.id > 0) {
+      this.eliminarComprobanteFlag = true;
+      this.reserva.comprobante_pago = null;
+      this.reserva.comprobante_pago_base64 = null;
+    }
+    if (input) {
+      input.value = '';
+    }
+  }
+
+  abrirComprobanteModal(): void {
+    if (this.comprobantePreviewUrl) {
+      this.mostrarComprobanteModal = true;
+    }
+  }
+
+  cerrarComprobanteModal(): void {
+    this.mostrarComprobanteModal = false;
   }
 
 }

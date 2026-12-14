@@ -473,7 +473,86 @@
                         }
                     </div>
                 </div>
+
+                <!-- CARD 6: COMPROBANTE DE PAGO (IMAGEN) -->
+                <div class="form-section-card comprobante-card">
+                    <div class="section-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <mat-icon class="section-icon">receipt_long</mat-icon>
+                            <span class="section-title">Comprobante de Pago</span>
+                        </div>
+                        @if (!reserva.id || reserva.id <= 0) {
+                        <span class="comprobante-required-badge" [class.loaded]="!!comprobantePreviewUrl">
+                            <mat-icon>{{ comprobantePreviewUrl ? 'check_circle' : 'info' }}</mat-icon>
+                            <span>{{ comprobantePreviewUrl ? 'Imagen cargada' : 'Obligatorio para crear reserva *' }}</span>
+                        </span>
+                        }
+                    </div>
+
+                    <input type="file" #inputComprobante accept="image/*" hidden (change)="onComprobanteSelected($event)">
+
+                    @if (!comprobantePreviewUrl) {
+                        @if (!isDisabled) {
+                        <div class="comprobante-dropzone" (click)="inputComprobante.click()">
+                            <mat-icon class="dropzone-icon">add_photo_alternate</mat-icon>
+                            <div class="dropzone-title">Cargar comprobante de pago en imagen</div>
+                            <div class="dropzone-subtitle">Formatos permitidos: JPG, PNG, WEBP (máx. 5 MB)</div>
+                            <button type="button" mat-stroked-button color="primary" class="mt-2"
+                                (click)="$event.stopPropagation(); inputComprobante.click()">
+                                <mat-icon>upload</mat-icon>
+                                Seleccionar Imagen
+                            </button>
+                        </div>
+                        } @else {
+                        <div class="text-muted small py-2 px-1 fst-italic">
+                            <mat-icon style="font-size: 16px; vertical-align: middle; margin-right: 4px;">info</mat-icon>
+                            No se adjuntó comprobante de pago.
+                        </div>
+                        }
+                    } @else {
+                        <div class="comprobante-preview-box">
+                            <div class="comprobante-thumb-wrapper" (click)="abrirComprobanteModal()" matTooltip="Clic para ampliar imagen">
+                                <img [src]="comprobantePreviewUrl" alt="Comprobante de pago" class="comprobante-thumb">
+                                <div class="comprobante-zoom-hint">
+                                    <mat-icon>zoom_in</mat-icon>
+                                </div>
+                            </div>
+                            <div class="comprobante-info">
+                                <div class="comprobante-filename" [title]="comprobanteNombre || 'Comprobante de pago'">
+                                    {{ comprobanteNombre || 'Comprobante de pago' }}
+                                </div>
+                                <div class="comprobante-actions">
+                                    <button type="button" mat-stroked-button color="primary" (click)="abrirComprobanteModal()">
+                                        <mat-icon>visibility</mat-icon>
+                                        Ver imagen
+                                    </button>
+                                    @if (!isDisabled) {
+                                    <button type="button" mat-stroked-button color="accent" (click)="inputComprobante.click()">
+                                        <mat-icon>sync</mat-icon>
+                                        Cambiar
+                                    </button>
+                                    <button type="button" mat-stroked-button color="warn" (click)="eliminarComprobante(inputComprobante)">
+                                        <mat-icon>delete</mat-icon>
+                                        Quitar
+                                    </button>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
             </mat-dialog-content>
+
+            @if (mostrarComprobanteModal && comprobantePreviewUrl) {
+            <div class="comprobante-lightbox" (click)="cerrarComprobanteModal()">
+                <div class="comprobante-lightbox-content" (click)="$event.stopPropagation()">
+                    <button type="button" mat-icon-button class="lightbox-close-btn" (click)="cerrarComprobanteModal()">
+                        <mat-icon>close</mat-icon>
+                    </button>
+                    <img [src]="comprobantePreviewUrl" alt="Comprobante de pago ampliado">
+                </div>
+            </div>
+            }
 
             <br>
 

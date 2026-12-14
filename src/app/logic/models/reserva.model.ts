@@ -41,6 +41,8 @@ export class ReservaModel {
     notas_texto?: string = "";
     is_externo: number = 0;
     is_transporte: number | boolean = 0;
+    comprobante_pago?: string | null = null;
+    comprobante_pago_base64?: string | null = null;
     usuario_alta_id: number | null = null;
     usuario_alta: string = "";
     saldo: number = 0;

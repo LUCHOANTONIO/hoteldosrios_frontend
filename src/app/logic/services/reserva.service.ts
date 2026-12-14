@@ -27,12 +27,15 @@ export class ReservaService{
         return this.http.get<any>(`${this.URL_API_BASE}/${reserva_id}`);
     }
 
-    crear(reserva:ReservaModel):Observable<RespuestaRequest<any>>{       
-        return this.http.post<RespuestaRequest<any>>(this.URL_API_BASE,reserva);
+    crear(reserva: ReservaModel | FormData): Observable<RespuestaRequest<any>> {
+        return this.http.post<RespuestaRequest<any>>(this.URL_API_BASE, reserva);
     }
 
-    modificar(reserva:ReservaModel):Observable<RespuestaRequest<any>>{
-        return this.http.put<RespuestaRequest<any>>(`${this.URL_API_BASE}/${reserva.id}`,reserva);
+    modificar(reserva: ReservaModel | FormData, id?: number): Observable<RespuestaRequest<any>> {
+        if (reserva instanceof FormData) {
+            return this.http.post<RespuestaRequest<any>>(`${this.URL_API_BASE}/${id}`, reserva);
+        }
+        return this.http.put<RespuestaRequest<any>>(`${this.URL_API_BASE}/${reserva.id}`, reserva);
     }          
 
     eliminar(id:number):Observable<RespuestaRequest<any>>{
