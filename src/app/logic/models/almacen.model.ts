@@ -146,4 +146,5 @@ export interface InvKardexRowModel {
   valor_salida: number;
   saldo_valorizado: number;
   fecha?: string;
+  fecha_vencimiento?: string | null;
 }

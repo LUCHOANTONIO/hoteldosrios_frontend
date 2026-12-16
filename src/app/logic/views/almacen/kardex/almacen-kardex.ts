@@ -209,6 +209,7 @@ export class AlmacenKardexComponent implements AfterViewInit {
     'categoria',
     'producto',
     'detalle',
+    'fecha_vencimiento',
     'costo_unitario',
     'cantidad_entrada',
     'cantidad_salida',
