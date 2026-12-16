@@ -108,6 +108,7 @@ export class AlmacenInventarioComponent implements AfterViewInit {
       if (prod?.id) {
         this.productoSeleccionadoId = prod.id;
         this.productoSeleccionadoTexto = `[${prod.sku}] ${prod.nombre}`;
+        this.filtrarPorProducto();
       }
     });
   }
@@ -115,6 +116,7 @@ export class AlmacenInventarioComponent implements AfterViewInit {
   limpiarProducto(): void {
     this.productoSeleccionadoId = null;
     this.productoSeleccionadoTexto = 'Todos los productos';
+    this.filtrarPorProducto();
   }
 
   filtrarPorProducto(): void {

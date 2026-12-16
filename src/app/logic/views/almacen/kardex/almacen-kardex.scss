@@ -1,3 +1,29 @@
 table {
-    width: 100%;
+  width: 100%;
+}
+
+.td-cantidades {
+  background-color: #f0f7ff;
+}
+
+.td-valores {
+  background-color: #f0fdf4;
+}
+
+.grupo-inicio {
+  border-left: 2px solid #cbd5e1 !important;
+}
+
+.val-entrada {
+  color: #166534;
+  font-weight: 500;
+}
+
+.val-salida {
+  color: #b91c1c;
+  font-weight: 500;
+}
+
+.val-cero {
+  color: #94a3b8;
 }

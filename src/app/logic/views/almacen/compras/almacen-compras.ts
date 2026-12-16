@@ -26,6 +26,8 @@ import { BotonGuardarDirective } from '../../../../base/shared/directives/boton-
 import { PreventEnterSubmitDirective } from '../../../../base/shared/directives/prevent-enter-submit.directive';
 import { AlertService } from '../../../../base/services/local/alert.service';
 import { AlmacenService } from '../../../services/almacen.service';
+import { FormaPagoService } from '../../../services/forma_pago.service';
+import { FormaPagoModel } from '../../../models/forma_pago.model';
 import { InvCompraModel, InvDetalleCompraModel, InvPedidoModel, InvProductoModel, InvProveedorModel } from '../../../models/almacen.model';
 
 // ============================================================================
@@ -420,7 +422,7 @@ export class AlmacenProveedoresCatalogoModalComponent implements AfterViewInit {
 
             <ng-container matColumnDef="nombre">
               <th mat-header-cell *matHeaderCellDef>Producto</th>
-              <td mat-cell *matCellDef="let row" class="fw-semibold">{{ row.nombre }}</td>
+              <td mat-cell *matCellDef="let row">{{ row.nombre }}</td>
             </ng-container>
 
             <ng-container matColumnDef="categoria_nombre">
@@ -434,20 +436,10 @@ export class AlmacenProveedoresCatalogoModalComponent implements AfterViewInit {
             </ng-container>
 
             <ng-container matColumnDef="stock_actual">
-              <th mat-header-cell *matHeaderCellDef class="text-end">Stock / Mín.</th>
+              <th mat-header-cell *matHeaderCellDef class="text-end">Cantidad</th>
               <td mat-cell *matCellDef="let row" class="text-end">
-                <span [class.text-danger]="row.alerta_stock" [class.fw-bold]="row.alerta_stock">
-                  {{ row.stock_actual ?? 0 }} / {{ row.stock_minimo ?? 0 }}
-                </span>
-                @if (row.alerta_stock) {
-                  <span class="badge bg-danger ms-1">Reponer</span>
-                }
+                {{ row.stock_actual ?? 0 }}
               </td>
-            </ng-container>
-
-            <ng-container matColumnDef="costo_referencial">
-              <th mat-header-cell *matHeaderCellDef class="text-end">Costo Ref.</th>
-              <td mat-cell *matCellDef="let row" class="text-end">{{ row.costo_referencial | number:'1.2-2' }}</td>
             </ng-container>
 
             <tr mat-header-row *matHeaderRowDef="displayedColumns" class="bg-dark text-white"></tr>
@@ -464,7 +456,7 @@ export class AlmacenProveedoresCatalogoModalComponent implements AfterViewInit {
   `
 })
 export class AlmacenSeleccionarProductoModalComponent implements AfterViewInit {
-  displayedColumns: string[] = ['select', 'sku', 'nombre', 'categoria_nombre', 'unidad_medida', 'stock_actual', 'costo_referencial'];
+  displayedColumns: string[] = ['select', 'sku', 'nombre', 'categoria_nombre', 'unidad_medida', 'stock_actual'];
   dataSource: MatTableDataSource<InvProductoModel>;
   productoActualId: number | null = null;
   @ViewChild(MatPaginator) paginator!: MatPaginator;
@@ -553,12 +545,12 @@ export class AlmacenSeleccionarProductoModalComponent implements AfterViewInit {
 
             <ng-container matColumnDef="nro_documento">
               <th mat-header-cell *matHeaderCellDef>Nro. Pedido</th>
-              <td mat-cell *matCellDef="let row" class="fw-bold">{{ row.nro_documento }}</td>
+              <td mat-cell *matCellDef="let row">{{ row.nro_documento }}</td>
             </ng-container>
 
             <ng-container matColumnDef="proveedor_nombre">
               <th mat-header-cell *matHeaderCellDef>Proveedor</th>
-              <td mat-cell *matCellDef="let row" class="fw-semibold">{{ row.proveedor_nombre }}</td>
+              <td mat-cell *matCellDef="let row">{{ row.proveedor_nombre }}</td>
             </ng-container>
 
             <ng-container matColumnDef="fecha">
@@ -567,15 +559,15 @@ export class AlmacenSeleccionarProductoModalComponent implements AfterViewInit {
             </ng-container>
 
             <ng-container matColumnDef="total_items">
-              <th mat-header-cell *matHeaderCellDef class="text-center">Ítems</th>
+              <th mat-header-cell *matHeaderCellDef class="text-center">Cantidad</th>
               <td mat-cell *matCellDef="let row" class="text-center">
-                <span class="badge bg-secondary">{{ row.total_items || row.detalles?.length || 0 }}</span>
+                {{ row.total_items || row.detalles?.length || 0 }}
               </td>
             </ng-container>
 
             <ng-container matColumnDef="total_estimado">
               <th mat-header-cell *matHeaderCellDef class="text-end">Total Est. (Bs.)</th>
-              <td mat-cell *matCellDef="let row" class="text-end fw-bold">{{ row.total_estimado | number:'1.2-2' }}</td>
+              <td mat-cell *matCellDef="let row" class="text-end">{{ row.total_estimado | number:'1.2-2' }}</td>
             </ng-container>
 
             <ng-container matColumnDef="detalle">
@@ -664,7 +656,7 @@ export class AlmacenSeleccionarPedidoModalComponent implements AfterViewInit {
 
       <mat-dialog-content class="mat-typography px-3 pt-2">
         <div class="row g-2 align-items-center">
-          <div class="col-12 col-md-6">
+          <div class="col-12 col-md-4">
             <mat-form-field class="w-100" subscriptSizing="dynamic">
               <mat-label>Proveedor</mat-label>
               <mat-select [(ngModel)]="compra.proveedor_id" name="proveedor_id" required>
@@ -699,7 +691,18 @@ export class AlmacenSeleccionarPedidoModalComponent implements AfterViewInit {
             </mat-form-field>
           </div>
 
-          <div class="col-12 col-md-6">
+          <div class="col-12 col-md-4">
+            <mat-form-field class="w-100" subscriptSizing="dynamic">
+              <mat-label>Forma de Pago</mat-label>
+              <mat-select [(ngModel)]="compra.forma_pago_id" name="forma_pago_id" required>
+                @for (fp of formasPago; track fp.id) {
+                  <mat-option [value]="fp.id">{{ fp.descripcion }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          <div class="col-12 col-md-4">
             <mat-form-field class="w-100" subscriptSizing="dynamic">
               <mat-label>Fecha de Compra</mat-label>
               <input matInput [matDatepicker]="picker_fecha" [(ngModel)]="compra.fecha" name="fecha" (click)="picker_fecha.open()" required />
@@ -753,7 +756,7 @@ export class AlmacenSeleccionarPedidoModalComponent implements AfterViewInit {
           </div>
 
           <div class="row g-2 align-items-center">
-            <div class="col-12 col-md-5">
+            <div class="col-12">
               <mat-form-field class="w-100" subscriptSizing="dynamic">
                 <mat-label>Producto</mat-label>
                 <input
@@ -769,26 +772,6 @@ export class AlmacenSeleccionarPedidoModalComponent implements AfterViewInit {
                 </button>
               </mat-form-field>
             </div>
-
-            <div class="col-6 col-md-3">
-              <mat-form-field class="w-100" subscriptSizing="dynamic">
-                <mat-label>Cantidad</mat-label>
-                <input type="number" step="1" min="0.001" matInput [(ngModel)]="nuevaCantidad" name="nuevaCantidad" [ngModelOptions]="{standalone: true}" />
-              </mat-form-field>
-            </div>
-
-            <div class="col-6 col-md-3">
-              <mat-form-field class="w-100" subscriptSizing="dynamic">
-                <mat-label>Costo Unit. (Bs.)</mat-label>
-                <input type="number" step="0.01" min="0" matInput [(ngModel)]="nuevoCosto" name="nuevoCosto" [ngModelOptions]="{standalone: true}" />
-              </mat-form-field>
-            </div>
-
-            <div class="col-12 col-md-1 text-center">
-              <button mat-icon-button type="button" class="bg-success text-black" matTooltip="Agregar a la Compra" (click)="agregarItem()">
-                <mat-icon>add</mat-icon>
-              </button>
-            </div>
           </div>
         </div>
 
@@ -799,8 +782,9 @@ export class AlmacenSeleccionarPedidoModalComponent implements AfterViewInit {
                 <th>Código</th>
                 <th>Producto</th>
                 <th>Unidad</th>
-                <th style="width: 115px;" class="text-end">Cantidad</th>
-                <th style="width: 125px;" class="text-end">Costo Unit. (Bs.)</th>
+                <th style="width: 115px;" class="text-center">Cantidad</th>
+                <th style="width: 125px;" class="text-center">Costo Unit. (Bs.)</th>
+                <th style="width: 145px;" class="text-center">Fecha Venc.</th>
                 <th class="text-end">Subtotal</th>
                 <th class="text-center">Quitar</th>
               </tr>
@@ -808,20 +792,21 @@ export class AlmacenSeleccionarPedidoModalComponent implements AfterViewInit {
             <tbody>
               @if (compra.detalles.length === 0) {
                 <tr>
-                  <td colspan="7" class="text-center py-3 text-muted">Agregue productos desde el buscador</td>
+                  <td colspan="8" class="text-center py-3 text-muted">Agregue productos desde el buscador</td>
                 </tr>
               }
               @for (item of compra.detalles; track $index) {
                 <tr>
                   <td>{{ item.producto_sku }}</td>
-                  <td class="fw-semibold">{{ item.producto_nombre }}</td>
+                  <td>{{ item.producto_nombre }}</td>
                   <td>{{ item.unidad_medida }}</td>
                   <td>
                     <input
+                      [id]="'compra-cant-' + item.producto_id"
                       type="number"
                       step="1"
-                      min="0.001"
-                      class="form-control form-control-sm text-end"
+                      min="1"
+                      class="form-control form-control-sm text-center"
                       [(ngModel)]="item.cantidad"
                       [ngModelOptions]="{standalone: true}"
                       (ngModelChange)="recalcularFila(item)"
@@ -831,14 +816,23 @@ export class AlmacenSeleccionarPedidoModalComponent implements AfterViewInit {
                     <input
                       type="number"
                       step="0.01"
-                      min="0"
-                      class="form-control form-control-sm text-end"
+                      min="0.01"
+                      required
+                      class="form-control form-control-sm text-center"
                       [(ngModel)]="item.costo_unitario"
                       [ngModelOptions]="{standalone: true}"
                       (ngModelChange)="recalcularFila(item)"
                     />
                   </td>
-                  <td class="text-end fw-bold">{{ (item.cantidad * item.costo_unitario) | number:'1.2-2' }}</td>
+                  <td>
+                    <input
+                      type="date"
+                      class="form-control form-control-sm text-center"
+                      [(ngModel)]="item.fecha_vencimiento"
+                      [ngModelOptions]="{standalone: true}"
+                    />
+                  </td>
+                  <td class="text-end">{{ (item.cantidad * item.costo_unitario) | number:'1.2-2' }}</td>
                   <td class="text-center">
                     <button mat-icon-button type="button" class="text-danger" (click)="quitarItem($index)">
                       <mat-icon>delete</mat-icon>
@@ -849,7 +843,7 @@ export class AlmacenSeleccionarPedidoModalComponent implements AfterViewInit {
             </tbody>
             <tfoot class="bg-light">
               <tr>
-                <td colspan="5" class="text-end fw-bold">TOTAL COMPRA (Bs.):</td>
+                <td colspan="6" class="text-end fw-bold">TOTAL COMPRA (Bs.):</td>
                 <td class="text-end fw-bold fs-6">{{ calcularTotal() | number:'1.2-2' }}</td>
                 <td></td>
               </tr>
@@ -874,6 +868,7 @@ export class AlmacenCompraFormComponent {
   proveedores: InvProveedorModel[] = [];
   productos: InvProductoModel[] = [];
   pedidos: InvPedidoModel[] = [];
+  formasPago: FormaPagoModel[] = [];
 
   nuevoProductoId = 0;
   nuevoProductoTexto = '';
@@ -889,6 +884,7 @@ export class AlmacenCompraFormComponent {
       proveedores: InvProveedorModel[];
       productos: InvProductoModel[];
       pedidos?: InvPedidoModel[];
+      formasPago?: FormaPagoModel[];
     },
     private almacenService: AlmacenService,
     private alertService: AlertService
@@ -896,18 +892,15 @@ export class AlmacenCompraFormComponent {
     this.compra = {
       ...data.compra,
       fecha: (data.compra.fecha ? moment(data.compra.fecha) : moment()) as any,
-      detalles: (data.compra.detalles || []).map(d => ({ ...d }))
+      detalles: (data.compra.detalles || []).map(d => ({
+        ...d,
+        fecha_vencimiento: d.fecha_vencimiento ? String(d.fecha_vencimiento).slice(0, 10) : null
+      }))
     };
     this.proveedores = [...(data.proveedores || [])];
     this.productos = [...(data.productos || [])];
     this.pedidos = [...(data.pedidos || [])];
-
-    if (!this.compra.proveedor_id && this.proveedores.length > 0 && this.proveedores[0].id) {
-      this.compra.proveedor_id = this.proveedores[0].id;
-    }
-    if (this.productos.length > 0 && this.productos[0].id) {
-      this.onProductoChange(this.productos[0].id);
-    }
+    this.formasPago = [...(data.formasPago || [])];
   }
 
   abrirModalImportarPedido(): void {
@@ -1043,6 +1036,16 @@ export class AlmacenCompraFormComponent {
     selRef.afterClosed().subscribe((prod: InvProductoModel | undefined) => {
       if (prod && prod.id) {
         this.onProductoChange(prod.id);
+        this.agregarItem();
+        this.nuevoProductoId = 0;
+        this.nuevoProductoTexto = '';
+        setTimeout(() => {
+          const el = document.getElementById(`compra-cant-${prod.id}`) as HTMLInputElement | null;
+          if (el) {
+            el.focus();
+            el.select();
+          }
+        }, 50);
       }
     });
   }
@@ -1112,14 +1115,28 @@ export class AlmacenCompraFormComponent {
       this.alertService.show('Debe seleccionar un proveedor', { duration: 3000, type: 'info' });
       return;
     }
+    if (!this.compra.forma_pago_id) {
+      this.alertService.show('Debe seleccionar una forma de pago', { duration: 3000, type: 'info' });
+      return;
+    }
     if (this.compra.detalles.length === 0) {
       this.alertService.show('Debe agregar al menos un producto al detalle', { duration: 3000, type: 'info' });
       return;
     }
 
-    const hayCantidadInvalida = this.compra.detalles.some(d => Number(d.cantidad || 0) <= 0);
+    const hayCantidadInvalida = this.compra.detalles.some(
+      d => d.cantidad === null || d.cantidad === undefined || (d.cantidad as any) === '' || isNaN(Number(d.cantidad)) || Number(d.cantidad) <= 0
+    );
     if (hayCantidadInvalida) {
-      this.alertService.show('Revise que todas las cantidades sean mayores a cero', { duration: 3000, type: 'info' });
+      this.alertService.show('Revise que todas las cantidades no estén en blanco y sean mayores a cero', { duration: 3500, type: 'info' });
+      return;
+    }
+
+    const hayPrecioInvalido = this.compra.detalles.some(
+      d => d.costo_unitario === null || d.costo_unitario === undefined || (d.costo_unitario as any) === '' || isNaN(Number(d.costo_unitario)) || Number(d.costo_unitario) <= 0
+    );
+    if (hayPrecioInvalido) {
+      this.alertService.show('Revise que todos los costos unitarios no estén en blanco y sean mayores a cero', { duration: 3500, type: 'info' });
       return;
     }
 
@@ -1129,7 +1146,11 @@ export class AlmacenCompraFormComponent {
     const payload: InvCompraModel = {
       ...this.compra,
       proveedor_nombre: provSel?.descripcion || this.compra.proveedor_nombre || 'Proveedor General',
-      fecha: moment(this.compra.fecha).format('YYYY-MM-DD')
+      fecha: moment(this.compra.fecha).format('YYYY-MM-DD'),
+      detalles: this.compra.detalles.map(d => ({
+        ...d,
+        fecha_vencimiento: d.fecha_vencimiento ? String(d.fecha_vencimiento).slice(0, 10) : null
+      }))
     };
     const obs = this.compra.id
       ? this.almacenService.actualizarCompra(this.compra.id, payload)
@@ -1182,6 +1203,7 @@ export class AlmacenComprasComponent implements AfterViewInit {
   proveedores: InvProveedorModel[] = [];
   productos: InvProductoModel[] = [];
   pedidos: InvPedidoModel[] = [];
+  formasPago: FormaPagoModel[] = [];
   buttonEnabled = false;
 
   displayedColumns: string[] = [
@@ -1189,6 +1211,7 @@ export class AlmacenComprasComponent implements AfterViewInit {
     'nro_documento',
     'proveedor_nombre',
     'fecha',
+    'forma_pago_nombre',
     'total_items',
     'total',
     'observacion'
@@ -1199,6 +1222,7 @@ export class AlmacenComprasComponent implements AfterViewInit {
 
   constructor(
     private almacenService: AlmacenService,
+    private formaPagoService: FormaPagoService,
     private alertService: AlertService
   ) {
     this.cargarDatos();
@@ -1213,12 +1237,14 @@ export class AlmacenComprasComponent implements AfterViewInit {
       compras: this.almacenService.listarCompras(),
       proveedores: this.almacenService.listarProveedores(),
       productos: this.almacenService.listarProductos(),
-      pedidos: this.almacenService.listarPedidos()
+      pedidos: this.almacenService.listarPedidos(),
+      formasPago: this.formaPagoService.listar_public()
     }).subscribe({
       next: res => {
         this.proveedores = res.proveedores || [];
         this.productos = res.productos || [];
         this.pedidos = res.pedidos || [];
+        this.formasPago = res.formasPago || [];
         this.actualizarDataSource(res.compras || []);
         this.buttonEnabled = true;
       }
@@ -1247,14 +1273,15 @@ export class AlmacenComprasComponent implements AfterViewInit {
 
   mostrarFormularioNuevo(): void {
     const nueva: InvCompraModel = {
-      proveedor_id: this.proveedores[0]?.id || 0,
-      proveedor_nombre: this.proveedores[0]?.descripcion || '',
+      proveedor_id: 0,
+      proveedor_nombre: '',
+      forma_pago_id: null,
       fecha: new Date().toISOString().slice(0, 10),
       observacion: '',
       detalles: []
     };
     const dialogRef = this.dialog.open(AlmacenCompraFormComponent, {
-      data: { compra: nueva, proveedores: this.proveedores, productos: this.productos, pedidos: this.pedidos },
+      data: { compra: nueva, proveedores: this.proveedores, productos: this.productos, pedidos: this.pedidos, formasPago: this.formasPago },
       width: '98vw',
       maxWidth: '980px',
       disableClose: true
@@ -1277,7 +1304,7 @@ export class AlmacenComprasComponent implements AfterViewInit {
   mostrarEditar(a: InvCompraModel): void {
     this.compra = { ...a };
     const dialogRef = this.dialog.open(AlmacenCompraFormComponent, {
-      data: { compra: this.compra, proveedores: this.proveedores, productos: this.productos, pedidos: this.pedidos },
+      data: { compra: this.compra, proveedores: this.proveedores, productos: this.productos, pedidos: this.pedidos, formasPago: this.formasPago },
       width: '98vw',
       maxWidth: '980px',
       disableClose: true

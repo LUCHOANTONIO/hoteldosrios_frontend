@@ -119,7 +119,7 @@ import {
           <div class="col-12">
             <mat-form-field class="w-100" subscriptSizing="dynamic">
               <mat-label>Observaciones / Condiciones de Entrega</mat-label>
-              <input matInput [(ngModel)]="pedido.detalle" name="detalle" maxlength="500" placeholder="Ej. Entregar en almacén central en horario de mañana..." />
+              <input matInput [(ngModel)]="pedido.detalle" name="detalle" maxlength="500" />
             </mat-form-field>
           </div>
         </div>
@@ -131,7 +131,7 @@ import {
           </div>
 
           <div class="row g-2 align-items-center">
-            <div class="col-12 col-md-5">
+            <div class="col-12">
               <mat-form-field class="w-100" subscriptSizing="dynamic">
                 <mat-label>Producto</mat-label>
                 <input
@@ -147,26 +147,6 @@ import {
                 </button>
               </mat-form-field>
             </div>
-
-            <div class="col-6 col-md-3">
-              <mat-form-field class="w-100" subscriptSizing="dynamic">
-                <mat-label>Cantidad</mat-label>
-                <input type="number" step="1" min="0.001" matInput [(ngModel)]="nuevaCantidad" [ngModelOptions]="{standalone: true}" />
-              </mat-form-field>
-            </div>
-
-            <div class="col-6 col-md-3">
-              <mat-form-field class="w-100" subscriptSizing="dynamic">
-                <mat-label>P/U Ref. (Bs.)</mat-label>
-                <input type="number" step="0.01" min="0" matInput [(ngModel)]="nuevoPuReferencial" [ngModelOptions]="{standalone: true}" />
-              </mat-form-field>
-            </div>
-
-            <div class="col-12 col-md-1 text-center">
-              <button mat-icon-button type="button" class="bg-success text-black" matTooltip="Agregar al Pedido" (click)="agregarItem()">
-                <mat-icon>add</mat-icon>
-              </button>
-            </div>
           </div>
         </div>
 
@@ -178,8 +158,7 @@ import {
                 <th>Código</th>
                 <th>Producto</th>
                 <th>Unidad</th>
-                <th style="width: 115px;" class="text-end">Cantidad</th>
-                <th style="width: 125px;" class="text-end">P/U Ref. (Bs.)</th>
+                <th style="width: 115px;" class="text-center">Cantidad</th>
                 <th class="text-end">Subtotal</th>
                 <th class="text-center">Quitar</th>
               </tr>
@@ -187,7 +166,7 @@ import {
             <tbody>
               @if (pedido.detalles.length === 0) {
                 <tr>
-                  <td colspan="7" class="text-center py-3 text-muted">
+                  <td colspan="6" class="text-center py-3 text-muted">
                     Agregue productos desde el buscador
                   </td>
                 </tr>
@@ -199,22 +178,12 @@ import {
                   <td>{{ item.unidad_medida }}</td>
                   <td>
                     <input
+                      [id]="'pedido-cant-' + item.producto_id"
                       type="number"
                       step="1"
-                      min="0.001"
-                      class="form-control form-control-sm text-end"
+                      min="1"
+                      class="form-control form-control-sm text-center"
                       [(ngModel)]="item.cantidad"
-                      [ngModelOptions]="{standalone: true}"
-                      (ngModelChange)="recalcularFila(item)"
-                    />
-                  </td>
-                  <td>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      class="form-control form-control-sm text-end"
-                      [(ngModel)]="item.pu_referencial"
                       [ngModelOptions]="{standalone: true}"
                       (ngModelChange)="recalcularFila(item)"
                     />
@@ -230,7 +199,7 @@ import {
             </tbody>
             <tfoot class="bg-light">
               <tr>
-                <td colspan="5" class="text-end fw-bold">TOTAL ESTIMADO DEL PEDIDO (Bs.):</td>
+                <td colspan="4" class="text-end fw-bold">TOTAL ESTIMADO DEL PEDIDO (Bs.):</td>
                 <td class="text-end fw-bold fs-6">{{ calcularTotal() | number:'1.2-2' }}</td>
                 <td></td>
               </tr>
@@ -242,7 +211,7 @@ import {
       <mat-dialog-actions class="d-flex justify-content-around bg-light">
         <button mat-raised-button mat-dialog-close type="button" class="bg-primary text-white">Cancelar</button>
         <button mat-raised-button type="submit" class="bg-success text-black" appBotonGuardar [form]="f">
-          <mat-icon class="d-none"><mat-spinner diameter="18"></mat-spinner></mat-icon>Guardar Pedido
+          <mat-icon class="d-none"><mat-spinner diameter="18"></mat-spinner></mat-icon>Guardar
         </button>
       </mat-dialog-actions>
     </form>
@@ -285,9 +254,6 @@ export class AlmacenPedidoFormComponent {
 
     if (!this.pedido.proveedor_id && this.proveedores.length > 0 && this.proveedores[0].id) {
       this.pedido.proveedor_id = this.proveedores[0].id;
-    }
-    if (this.productos.length > 0 && this.productos[0].id) {
-      this.onProductoChange(this.productos[0].id);
     }
   }
 
@@ -343,6 +309,16 @@ export class AlmacenPedidoFormComponent {
     selRef.afterClosed().subscribe((prod: InvProductoModel | undefined) => {
       if (prod?.id) {
         this.onProductoChange(prod.id);
+        this.agregarItem();
+        this.nuevoProductoId = 0;
+        this.nuevoProductoTexto = '';
+        setTimeout(() => {
+          const el = document.getElementById(`pedido-cant-${prod.id}`) as HTMLInputElement | null;
+          if (el) {
+            el.focus();
+            el.select();
+          }
+        }, 50);
       }
     });
   }
@@ -596,7 +572,7 @@ export class AlmacenPedidoFormComponent {
                     <input
                       type="number"
                       step="1"
-                      min="0.001"
+                      min="1"
                       class="form-control form-control-sm text-end"
                       [(ngModel)]="it.cantidad"
                       [ngModelOptions]="{standalone: true}"
@@ -668,10 +644,6 @@ export class AlmacenRecibirPedidoModalComponent {
     };
     this.productos = [...(data.productos || [])];
     this.fechaRecepcion = data.pedido.fecha ? moment(data.pedido.fecha) : moment();
-
-    if (this.productos.length > 0 && this.productos[0].id) {
-      this.onProductoChange(this.productos[0].id);
-    }
   }
 
   abrirSelectorProducto(): void {

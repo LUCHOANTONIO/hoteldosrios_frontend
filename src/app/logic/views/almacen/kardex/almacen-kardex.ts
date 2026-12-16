@@ -197,13 +197,15 @@ export class AlmacenKardexComponent implements AfterViewInit {
   kardexList: InvKardexRowModel[] = [];
   productos: InvProductoModel[] = [];
   productoSeleccionadoId: number | null = null;
-  productoSeleccionadoTexto = 'Todos los productos';
+  productoSeleccionadoTexto = '';
   cargandoFiltro = false;
   cargandoPdf = false;
   cargandoExcel = false;
 
   displayedColumns: string[] = [
     'codigo',
+    'fecha',
+    'nro_compra',
     'categoria',
     'producto',
     'detalle',
@@ -231,16 +233,13 @@ export class AlmacenKardexComponent implements AfterViewInit {
   }
 
   cargarDatos(): void {
-    forkJoin({
-      kardex: this.almacenService.listarKardex(this.productoSeleccionadoId),
-      productos: this.almacenService.listarProductos()
-    }).subscribe({
-      next: res => {
-        this.productos = res.productos || [];
-        this.actualizarDataSource(res.kardex || []);
+    this.almacenService.listarProductos().subscribe({
+      next: productos => {
+        this.productos = productos || [];
+        this.actualizarDataSource([]);
       },
       error: () => {
-        this.alertService.show('Error al cargar el historial de Kardex', { duration: 3500, type: 'error' });
+        this.alertService.show('Error al cargar los productos', { duration: 3500, type: 'error' });
       }
     });
   }
@@ -259,16 +258,23 @@ export class AlmacenKardexComponent implements AfterViewInit {
       if (prod?.id) {
         this.productoSeleccionadoId = prod.id;
         this.productoSeleccionadoTexto = `[${prod.sku}] ${prod.nombre}`;
+        this.filtrarPorProducto();
       }
     });
   }
 
   limpiarProducto(): void {
     this.productoSeleccionadoId = null;
-    this.productoSeleccionadoTexto = 'Todos los productos';
+    this.productoSeleccionadoTexto = '';
+    this.actualizarDataSource([]);
   }
 
   filtrarPorProducto(): void {
+    if (!this.productoSeleccionadoId) {
+      this.actualizarDataSource([]);
+      this.alertService.show('Seleccione un producto para consultar el Kardex', { duration: 3000, type: 'info' });
+      return;
+    }
     if (this.cargandoFiltro) return;
     this.cargandoFiltro = true;
     this.almacenService.listarKardex(this.productoSeleccionadoId).subscribe({
@@ -284,8 +290,13 @@ export class AlmacenKardexComponent implements AfterViewInit {
   }
 
   actualizarDataSource(lista: InvKardexRowModel[]): void {
-    this.kardexList = lista;
-    this.dataSource = new MatTableDataSource<InvKardexRowModel>(lista);
+    const ordenada = [...(lista || [])].sort((a, b) => {
+      const fa = a.fecha ? new Date(a.fecha.replace(' ', 'T')).getTime() : 0;
+      const fb = b.fecha ? new Date(b.fecha.replace(' ', 'T')).getTime() : 0;
+      return fb - fa || (b.id || 0) - (a.id || 0);
+    });
+    this.kardexList = ordenada;
+    this.dataSource = new MatTableDataSource<InvKardexRowModel>(ordenada);
     this.dataSource.paginator = this.paginator;
   }
 

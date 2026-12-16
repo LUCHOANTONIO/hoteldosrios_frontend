@@ -85,6 +85,7 @@ export interface InvDetalleCompraModel {
   cantidad: number;
   costo_unitario: number;
   subtotal?: number;
+  fecha_vencimiento?: string | null;
 }
 
 export interface InvCompraModel {
@@ -97,6 +98,8 @@ export interface InvCompraModel {
   proveedor_nombre: string;
   proveedor_telefono?: string;
   proveedor_representante?: string;
+  forma_pago_id?: number | null;
+  forma_pago_nombre?: string;
   fecha: string;
   observacion?: string;
   total?: number;
@@ -133,6 +136,7 @@ export interface InvKardexRowModel {
   codigo: string;
   categoria: string;
   producto: string;
+  nro_compra?: string;
   detalle: string;
   costo_unitario: number;
   cantidad_entrada: number;
