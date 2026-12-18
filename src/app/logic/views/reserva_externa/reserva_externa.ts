@@ -15,7 +15,8 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatPaginator, MatPaginatorIntl, MatPaginatorModule } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { SpanishPaginatorIntl } from '../../../base/utils/spanish-paginator-intl';
-import { forkJoin, Observable } from 'rxjs';
+import { forkJoin, Observable, of } from 'rxjs';
+import { catchError, shareReplay, tap } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import moment from 'moment';
 
@@ -218,8 +219,43 @@ export class ReservaExternaComponent implements OnInit {
     });
   }
 
+  private catalogosReady$: Observable<any> | null = null;
+
   ngOnInit(): void {
     this.cargarDatosGenerales();
+  }
+
+  private asegurarCatalogosFormulario$(): Observable<any> {
+    if (!this.catalogosReady$) {
+      this.catalogosReady$ = forkJoin({
+        tipoDocumentos: this.tipoDocumentoService.listar(),
+        paises: this.paisService.listar(),
+        canalReservas: this.canalReservaService.listar(),
+        productos: this.productoService.listar(),
+        formaPagos: this.formaPagoService.listar(),
+        estadoCivil: this.estadoCivilService.listar(),
+        tipoHuespedes: this.tipoHuespedService.listar(),
+        motivos: this.motivoService.listar()
+      }).pipe(
+        tap((cat) => {
+          this.tipoDocumentos = Array.isArray(cat.tipoDocumentos) ? cat.tipoDocumentos : [];
+          this.paises = Array.isArray(cat.paises) ? cat.paises : [];
+          this.canalReservas = Array.isArray(cat.canalReservas) ? cat.canalReservas : [];
+          this.productos = Array.isArray(cat.productos) ? cat.productos : [];
+          this.formaPagos = Array.isArray(cat.formaPagos) ? cat.formaPagos : [];
+          this.estadoCivil = Array.isArray(cat.estadoCivil) ? cat.estadoCivil : [];
+          this.tipoHuespedes = Array.isArray(cat.tipoHuespedes) ? cat.tipoHuespedes : [];
+          this.motivos = Array.isArray(cat.motivos) ? cat.motivos : [];
+        }),
+        catchError((err) => {
+          this.catalogosReady$ = null;
+          console.error('Error precargando catálogos en reserva externa:', err);
+          return of(null);
+        }),
+        shareReplay(1)
+      );
+    }
+    return this.catalogosReady$;
   }
 
   cargarDatosGenerales(): void {
@@ -232,27 +268,11 @@ export class ReservaExternaComponent implements OnInit {
       habitaciones: this.habitacionService.listar(),
       tipoHabitaciones: this.tipoHabitacionService.listar(),
       reservasRes: this.reservaService.listar({ mis_reservas: true }),
-      cotizaciones: this.cotizacionService.listar(),
-      tipoDocumentos: this.tipoDocumentoService.listar(),
-      paises: this.paisService.listar(),
-      canalReservas: this.canalReservaService.listar(),
-      productos: this.productoService.listar(),
-      formaPagos: this.formaPagoService.listar(),
-      estadoCivil: this.estadoCivilService.listar(),
-      tipoHuespedes: this.tipoHuespedService.listar(),
-      motivos: this.motivoService.listar()
+      cotizaciones: this.cotizacionService.listar()
     }).subscribe({
       next: (res) => {
         this.habitaciones = Array.isArray(res.habitaciones) ? res.habitaciones : [];
         this.tipoHabitaciones = Array.isArray(res.tipoHabitaciones) ? res.tipoHabitaciones : [];
-        this.tipoDocumentos = Array.isArray(res.tipoDocumentos) ? res.tipoDocumentos : [];
-        this.paises = Array.isArray(res.paises) ? res.paises : [];
-        this.canalReservas = Array.isArray(res.canalReservas) ? res.canalReservas : [];
-        this.productos = Array.isArray(res.productos) ? res.productos : [];
-        this.formaPagos = Array.isArray(res.formaPagos) ? res.formaPagos : [];
-        this.estadoCivil = Array.isArray(res.estadoCivil) ? res.estadoCivil : [];
-        this.tipoHuespedes = Array.isArray(res.tipoHuespedes) ? res.tipoHuespedes : [];
-        this.motivos = Array.isArray(res.motivos) ? res.motivos : [];
 
         // Parse reservas
         if (res.reservasRes && res.reservasRes.dato) {
@@ -276,6 +296,9 @@ export class ReservaExternaComponent implements OnInit {
         this.procesarDisponibilidad(res.disponibilidad);
         this.actualizarTablas();
         this.cargando = false;
+
+        // Precargar catálogos estáticos del formulario una sola vez en segundo plano
+        this.asegurarCatalogosFormulario$().subscribe();
       },
       error: (err) => {
         console.error("Error al cargar datos generales reserva externa:", err);
@@ -458,6 +481,12 @@ export class ReservaExternaComponent implements OnInit {
   }
 
   abrirModalReserva(hab?: HabitacionDisponibleCard, reservaExistente?: ReservaModel, balanceExistente?: any): void {
+    this.asegurarCatalogosFormulario$().subscribe(() => {
+      this.ejecutarAbrirModalReserva(hab, reservaExistente, balanceExistente);
+    });
+  }
+
+  private ejecutarAbrirModalReserva(hab?: HabitacionDisponibleCard, reservaExistente?: ReservaModel, balanceExistente?: any): void {
     let reservaParaForm: ReservaModel;
 
     if (reservaExistente) {

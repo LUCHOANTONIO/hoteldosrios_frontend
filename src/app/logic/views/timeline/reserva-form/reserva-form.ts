@@ -790,7 +790,8 @@ export class ReservaFormComponent {
           }
         }
       }
-      if ((!this.reserva.id || this.reserva.id <= 0) && !this.comprobanteFile) {
+      const tieneComprobante = !!this.comprobanteFile || (!this.eliminarComprobanteFlag && (!!this.comprobantePreviewUrl || !!this.reserva.comprobante_pago));
+      if (!tieneComprobante) {
         this.alertService.show("Debe cargar comprobante de pago", { duration: 5000, type: 'warning' });
         return;
       }

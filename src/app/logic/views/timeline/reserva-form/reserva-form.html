@@ -481,10 +481,10 @@
                             <mat-icon class="section-icon">receipt_long</mat-icon>
                             <span class="section-title">Comprobante de Pago</span>
                         </div>
-                        @if (!reserva.id || reserva.id <= 0) {
+                        @if (!reserva.id || reserva.id <= 0 || isEditReserva) {
                         <span class="comprobante-required-badge" [class.loaded]="!!comprobantePreviewUrl">
                             <mat-icon>{{ comprobantePreviewUrl ? 'check_circle' : 'info' }}</mat-icon>
-                            <span>{{ comprobantePreviewUrl ? 'Imagen cargada' : 'Obligatorio para crear reserva *' }}</span>
+                            <span>{{ comprobantePreviewUrl ? 'Imagen cargada' : ((!reserva.id || reserva.id <= 0) ? 'Obligatorio para crear reserva *' : 'Obligatorio *') }}</span>
                         </span>
                         }
                     </div>

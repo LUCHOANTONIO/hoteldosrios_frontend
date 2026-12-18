@@ -45,7 +45,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { Timeline } from 'vis-timeline';
 import { DataSet } from 'vis-data';
 
-import { forkJoin } from 'rxjs';
+import { forkJoin, Observable, of } from 'rxjs';
+import { catchError, shareReplay, tap } from 'rxjs/operators';
 
 //Moment 
 import moment from 'moment';
@@ -185,6 +186,7 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
 
   //Variable Signals
   updateGroupsSignal = signal<number | null>(null);
+  private catalogosReady$: Observable<any> | null = null;
 
   constructor(
     private elementRef: ElementRef,
@@ -246,37 +248,57 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
   cargarDatos() {
     forkJoin({
       habitaciones: this.habitacionService.listar(),
-      productos: this.productoService.listar(),
       reservas: this.reservaService.listar(),
-      tipo_documentos: this.tipoDocumentoService.listar(),
-      paises: this.paisService.listar(),
-      canal_reservas: this.canalReservaService.listar(),
-      tipo_huespedes: this.tipoHuespedService.listar(),
-      motivos: this.motivoService.listar(),
-      forma_pagos: this.formaPagoService.listar(),
-      estado_civil: this.estadoCivilService.listar(),
       tipo_habitaciones: this.tipoHabitacionService.listar(),
       estado_habitaciones: this.estadoHabitacionService.listar()
     }).subscribe({
       next: (res) => {
         this.tipo_habitaciones = res.tipo_habitaciones;
         this.estado_habitaciones = res.estado_habitaciones || [];
-        this.estado_civil = res.estado_civil;
         this.habitaciones = res.habitaciones;
-        this.productos = res.productos;
-        this.tipo_documentos = res.tipo_documentos;
-        this.paises = res.paises;
-        this.canal_reservas = res.canal_reservas;
-        this.tipo_huespedes = res.tipo_huespedes;
-        this.motivos = res.motivos;
-        this.forma_pagos = res.forma_pagos;
         this.reservas = JSON.parse(res.reservas.dato) as ReservaModel[];
         this.loadItems();
         this.loadGroups();
         this.loadOptions();
         this.inicializarTimeline();
+
+        // Precargar catálogos secundarios del formulario en segundo plano sin bloquear el Timeline
+        this.asegurarCatalogosFormulario$().subscribe();
       },
     });
+  }
+
+  private asegurarCatalogosFormulario$(): Observable<any> {
+    if (!this.catalogosReady$) {
+      this.catalogosReady$ = forkJoin({
+        productos: this.productoService.listar(),
+        tipo_documentos: this.tipoDocumentoService.listar(),
+        paises: this.paisService.listar(),
+        canal_reservas: this.canalReservaService.listar(),
+        tipo_huespedes: this.tipoHuespedService.listar(),
+        motivos: this.motivoService.listar(),
+        forma_pagos: this.formaPagoService.listar(),
+        estado_civil: this.estadoCivilService.listar()
+      }).pipe(
+        tap((cat) => {
+          this.estado_civil = cat.estado_civil;
+          this.productos = cat.productos;
+          this.tipo_documentos = cat.tipo_documentos;
+          this.paises = cat.paises;
+          this.canal_reservas = cat.canal_reservas;
+          this.tipo_huespedes = cat.tipo_huespedes;
+          this.motivos = cat.motivos;
+          this.forma_pagos = cat.forma_pagos;
+        }),
+        catchError((err) => {
+          this.catalogosReady$ = null;
+          console.error('Error precargando catálogos de formulario:', err);
+          return of(null);
+        }),
+        shareReplay(1)
+      );
+    }
+    return this.catalogosReady$;
   }
 
   get tipoCamping(): TipoHabitacionModel | undefined {
@@ -508,6 +530,9 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
       }
     });
 
+    const habMap = new Map<number, HabitacionModel>();
+    (this.habitaciones || []).forEach((hab) => habMap.set(Number(hab.id), hab));
+
     const dataItems = this.reservas.map((reserva) => {
       const isNaranja = reserva.is_externo == 1 && reserva.estado_reserva_id == 1;
 
@@ -520,7 +545,7 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
       const habLabels = esGrupal
         ? miembros
             .map(m => {
-              const h = this.habitaciones.find(hab => Number(hab.id) === Number(m.habitacion_id));
+              const h = habMap.get(Number(m.habitacion_id));
               return h ? (this.isHabitacion(h) ? h.nro_habitacion : h.descripcion) : (m.nro_habitacion || '');
             })
             .filter(Boolean)
@@ -1037,57 +1062,58 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
 
   readonly dialog = inject(MatDialog);
   mostrarFormularioNuevo(fecha_ini, fecha_fin, habitacion_id) {
-    const habSeleccionada = this.habitaciones.find(h => Number(h.id) === Number(habitacion_id));
-    const esFD = habSeleccionada ? this.isFullDay(habSeleccionada) : (this.tabActiva === 'fullday');
+    this.asegurarCatalogosFormulario$().subscribe(() => {
+      const habSeleccionada = this.habitaciones.find(h => Number(h.id) === Number(habitacion_id));
+      const esFD = habSeleccionada ? this.isFullDay(habSeleccionada) : (this.tabActiva === 'fullday');
 
-    this.reserva = new ReservaModel();
-    this.reserva.fecha_ini = fecha_ini;
-    this.reserva.fecha_fin = esFD ? fecha_ini : fecha_fin;
-    this.reserva.habitacion_id = habitacion_id;
-    this.reserva.cantidad_adulto = 1;
-    this.reserva.precio_unit_adulto = 0;
-    this.reserva.cantidad_ninio = 0;
-    this.reserva.precio_unit_ninio = 0;
-    this.reserva.canal_reserva_id = (this.canal_reservas && this.canal_reservas.length > 0) ? this.canal_reservas[0].id : 1;
-    this.reserva.total = 0;
+      this.reserva = new ReservaModel();
+      this.reserva.fecha_ini = fecha_ini;
+      this.reserva.fecha_fin = esFD ? fecha_ini : fecha_fin;
+      this.reserva.habitacion_id = habitacion_id;
+      this.reserva.cantidad_adulto = 1;
+      this.reserva.precio_unit_adulto = 0;
+      this.reserva.cantidad_ninio = 0;
+      this.reserva.precio_unit_ninio = 0;
+      this.reserva.canal_reserva_id = (this.canal_reservas && this.canal_reservas.length > 0) ? this.canal_reservas[0].id : 1;
+      this.reserva.total = 0;
 
-    const dialogRef = this.dialog.open(ReservaFormComponent, {
-      data: {
-        reserva: this.reserva,
-        reservas: this.reservas,
-        habitaciones: this.getHabitacionesFiltradas(),
-        tipo_documentos: this.tipo_documentos,
-        estado_civil: this.estado_civil,
-        paises: this.paises,
-        forma_pagos: this.forma_pagos,
-        canal_reservas: this.canal_reservas,
-        tipo_huespedes: this.tipo_huespedes,
-        motivos: this.motivos,
-        productos: this.productos,
-        tipo_habitaciones: this.tipo_habitaciones,
-        items: this.items,
-        updateGroupsSignal: this.updateGroupsSignal
-      },
-      width: "98vw",
-      maxWidth: "600px",
-      disableClose: true
-    });
+      const dialogRef = this.dialog.open(ReservaFormComponent, {
+        data: {
+          reserva: this.reserva,
+          reservas: this.reservas,
+          habitaciones: this.getHabitacionesFiltradas(),
+          tipo_documentos: this.tipo_documentos,
+          estado_civil: this.estado_civil,
+          paises: this.paises,
+          forma_pagos: this.forma_pagos,
+          canal_reservas: this.canal_reservas,
+          tipo_huespedes: this.tipo_huespedes,
+          motivos: this.motivos,
+          productos: this.productos,
+          tipo_habitaciones: this.tipo_habitaciones,
+          items: this.items,
+          updateGroupsSignal: this.updateGroupsSignal
+        },
+        width: "98vw",
+        maxWidth: "600px",
+        disableClose: true
+      });
 
-    dialogRef.afterClosed().subscribe(result => {
-      if (!result) { return; }
-      let executeActionReserva = this.comunicacionService.executeActionReserva();
-      if (executeActionReserva) {
-        this.reservaService.listar().subscribe({
-          next: (res) => {
-            if (res && res.dato) {
-              this.reservas = JSON.parse(res.dato) as ReservaModel[];
-              this.loadItems();
+      dialogRef.afterClosed().subscribe(result => {
+        if (!result) { return; }
+        let executeActionReserva = this.comunicacionService.executeActionReserva();
+        if (executeActionReserva) {
+          this.reservaService.listar().subscribe({
+            next: (res) => {
+              if (res && res.dato) {
+                this.reservas = JSON.parse(res.dato) as ReservaModel[];
+                this.loadItems();
+              }
             }
-          }
-        });
-      }
+          });
+        }
+      });
     });
-
   }
 
   private obtenerReservaIdDesdeEvento(ev?: any): number | null {
@@ -1146,6 +1172,7 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
   mostrarEditar(reserva_id: number) {
     forkJoin({
       response: this.reservaService.mostrar(reserva_id),
+      catalogos: this.asegurarCatalogosFormulario$(),
     }).subscribe({
       next: (res) => {
         //Cargar datos de reserva
