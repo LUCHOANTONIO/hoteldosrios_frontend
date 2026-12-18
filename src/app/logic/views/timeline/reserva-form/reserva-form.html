@@ -272,65 +272,11 @@
                                 (keydown.enter)="txtPrecioTotal.focus()">
                         </mat-form-field>
 
-                        <mat-form-field appearance="outline" class="col-12 col-md-4">
+                        <mat-form-field appearance="outline" class="col-12 col-md-6">
                             <mat-label>Precio Total</mat-label>
                             <input type="number" matInput placeholder="0" [(ngModel)]="reserva.total"
                                 name="precio_total" #txtPrecioTotal readonly required class="precio-total-input">
                         </mat-form-field>
-
-                        @if (reserva.id > 0 && !isEditReserva) {
-                        <!-- En modo Visualización de reserva existente -->
-                        <mat-form-field appearance="outline" class="col-12 col-md-4">
-                            <mat-label>Pago</mat-label>
-                            <input type="number" matInput placeholder="0" [value]="getYaPagado()"
-                                name="total_pagado" readonly>
-                        </mat-form-field>
-
-                        <mat-form-field appearance="outline" class="col-12 col-md-4">
-                            <mat-label>Total</mat-label>
-                            <input type="number" matInput placeholder="0" [value]="getSaldoCalculado()"
-                                name="saldo_restante" readonly class="saldo-restante-input">
-                            <mat-icon matSuffix class="saldo-restante-icon">payments</mat-icon>
-                        </mat-form-field>
-                        } @else {
-                        <!-- Nueva reserva o Modificar reserva -->
-                        <mat-form-field appearance="outline" class="col-12 col-md-4">
-                            <mat-label>Pago{{ is_externo ? '*' : '' }}</mat-label>
-                            <input type="number" matInput placeholder="0" [(ngModel)]="reserva.anticipo" name="anticipo"
-                                [readonly]="isDisabled" (input)="validarAnticipo($event)" min="0"
-                                [max]="reserva.total || null"
-                                (focus)="$any($event.target).select()"
-                                [required]="is_externo"
-                                step="any" (keydown)="bloquearSignosNegativos($event)" #txtAnticipo
-                                (keydown.enter)="focusFormaPagoAnticipo()">
-                        </mat-form-field>
-
-                        <mat-form-field appearance="outline" class="col-12 col-md-4">
-                            <mat-label>Total</mat-label>
-                            <input type="number" matInput placeholder="0" [value]="getSaldoCalculado()"
-                                name="saldo_restante" readonly class="saldo-restante-input">
-                            <mat-icon matSuffix class="saldo-restante-icon">payments</mat-icon>
-                        </mat-form-field>
-                        }
-
-                        <!-- Información de Forma de Pago y Detalle -->
-                        @if ((reserva.anticipo && reserva.anticipo > 0) || getYaPagado() > 0 || pagoRegistradoInfo.forma_pago_id || is_externo) {
-                        <mat-form-field appearance="outline" class="col-12 col-md-6">
-                            <mat-label>Forma de Pago{{ (!reserva.id && is_externo) ? '*' : '' }}</mat-label>
-                            <mat-select placeholder="Seleccionar forma de pago" [(ngModel)]="reserva.forma_pago_id"
-                                name="forma_pago_id" [disabled]="isDisabled || (reserva.id > 0 && !isEditReserva && getYaPagado() > 0)" #cboFormaPagoAnticipo [required]="!!(is_externo || (reserva.anticipo && +reserva.anticipo > 0))">
-                                @for (x of forma_pagos; track $index) {
-                                <mat-option [value]="x.id">{{x.descripcion}}</mat-option>
-                                }
-                            </mat-select>
-                        </mat-form-field>
-
-                        <mat-form-field appearance="outline" class="col-12 col-md-6">
-                            <mat-label>Detalle</mat-label>
-                            <input matInput
-                                [(ngModel)]="reserva.detalle_anticipo" name="detalle_anticipo" [readonly]="isDisabled || (reserva.id > 0 && !isEditReserva && getYaPagado() > 0)" [required]="!!(reserva.anticipo && +reserva.anticipo > 0)">
-                        </mat-form-field>
-                        }
                     </div>
                 </div>
 
@@ -430,51 +376,114 @@
                     </div>
                 </div>
 
-                <!-- CARD 5: RESUMEN TOTAL GENERAL -->
-                <div class="form-section-card resumen-total-general-card">
-                    <div class="resumen-list">
-                        <!-- Fila 1: Total Reserva -->
-                        <div class="resumen-row">
-                            <span class="resumen-label">Total Reserva:</span>
-                            <span class="resumen-value">Bs. {{ (reserva.total || 0) | number:'1.2-2' }}</span>
-                        </div>
+                <!-- CARD 5: PAGO -->
+                <div class="form-section-card">
+                    <div class="divider-with-text mt-0">
+                        <mat-divider></mat-divider>
+                        <span class="divider-text">RESUMEN</span>
+                        <mat-divider></mat-divider>
+                    </div>
 
-                        @if (is_externo) {
-                        <!-- Fila 2: Pago -->
-                        <div class="resumen-row">
-                            <span class="resumen-label">Pago:</span>
-                            <span class="resumen-value text-primary">Bs. {{ getPagoResumen() | number:'1.2-2' }}</span>
-                        </div>
+                    <div class="table-resumen-container">
+                        <table class="table-resumen">
+                            <thead>
+                                <tr>
+                                    <th class="th-check">
+                                        <mat-checkbox
+                                            [checked]="isAllResumenPaidOrSelected()"
+                                            [disabled]="isDisabled || !hasPendingResumenItems()"
+                                            (change)="toggleSeleccionTodosPago($event.checked)">
+                                        </mat-checkbox>
+                                    </th>
+                                    <th class="th-detalle">Detalle</th>
+                                    <th class="th-monto">Monto</th>
+                                    <th class="th-pagado">Pagado</th>
+                                    <th class="th-saldo">Saldo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (item of getResumenPagoItems(); track item.key) {
+                                <tr class="row-item"
+                                    [class.selected]="isPagoItemSelectedActive(item)"
+                                    [class.paid]="isDisabled || item.saldoPrevio <= 0 || item.monto <= 0"
+                                    (click)="toggleSeleccionPagoItem(item)">
+                                    <td class="td-check" (click)="$event.stopPropagation()">
+                                        <mat-checkbox
+                                            [checked]="isPagoItemChecked(item)"
+                                            [disabled]="isDisabled || item.saldoPrevio <= 0 || item.monto <= 0"
+                                            (change)="toggleSeleccionPagoItem(item)"
+                                            color="primary">
+                                        </mat-checkbox>
+                                    </td>
+                                    <td class="td-detalle">{{ item.detalle }}</td>
+                                    <td class="td-monto">Bs. {{ item.monto | number:'1.2-2' }}</td>
+                                    <td class="td-pagado">Bs. {{ item.pagadoMostrar | number:'1.2-2' }}</td>
+                                    <td class="td-saldo">Bs. {{ item.saldoMostrar | number:'1.2-2' }}</td>
+                                </tr>
+                                }
+                                <tr class="row-total">
+                                    <td class="td-check"></td>
+                                    <td class="td-detalle">TOTAL</td>
+                                    <td class="td-monto">Bs. {{ getTotalGeneral() | number:'1.2-2' }}</td>
+                                    <td class="td-pagado">Bs. {{ getResumenPagadoTotal() | number:'1.2-2' }}</td>
+                                    <td class="td-saldo">Bs. {{ getResumenSaldoTotal() | number:'1.2-2' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
 
-                        <div class="resumen-divider"></div>
+                    <div class="divider-with-text">
+                        <mat-divider></mat-divider>
+                        <span class="divider-text">DATOS PAGO</span>
+                        <mat-divider></mat-divider>
+                    </div>
 
-                        <!-- Fila 3: Saldo -->
-                        <div class="resumen-row">
-                            <span class="resumen-label-total">Saldo:</span>
-                            <span class="resumen-value-total" [style.color]="getSaldoCalculado() > 0 ? '#16a34a' : '#1e293b'">
-                                Bs. {{ getSaldoCalculado() | number:'1.2-2' }}
-                            </span>
-                        </div>
-                        } @else {
-                        <!-- Fila 2: Total Servicio -->
-                        <div class="resumen-row">
-                            <span class="resumen-label">Total Servicio:</span>
-                            <span class="resumen-value text-primary">Bs. {{ getTotalServiciosAdicionales() |
-                                number:'1.2-2' }}</span>
-                        </div>
+                    <div class="row g-2">
+                        <mat-form-field appearance="outline" class="col-12 col-md-6">
+                            <mat-label>Forma de Pago</mat-label>
+                            <mat-select placeholder="Seleccionar forma de pago"
+                                [(ngModel)]="reserva.forma_pago_id"
+                                name="forma_pago_id"
+                                [disabled]="isDisabled || getSaldoPendientePrevioTotal() <= 0"
+                                #cboFormaPagoAnticipo
+                                (keydown.enter)="txtAnticipo.focus()"
+                                appPreventEnterSelect
+                                [required]="isFormaPagoRequerida()">
+                                @for (x of forma_pagos; track $index) {
+                                <mat-option [value]="x.id">{{x.descripcion}}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
 
-                        <div class="resumen-divider"></div>
+                        <mat-form-field appearance="outline" class="col-12 col-md-6">
+                            <mat-label>Monto</mat-label>
+                            <input type="number" matInput placeholder="0.00"
+                                [(ngModel)]="reserva.anticipo"
+                                (ngModelChange)="onMontoPagoChange()"
+                                name="anticipo"
+                                [readonly]="isDisabled || getSaldoPendientePrevioTotal() <= 0"
+                                min="0"
+                                [max]="getSaldoPendientePrevioTotal() || null"
+                                step="0.01"
+                                (focus)="$any($event.target).select()"
+                                (keydown)="bloquearSignosNegativos($event)"
+                                [required]="isMontoPagoRequerido()"
+                                #txtAnticipo
+                                (keydown.enter)="txtDetallePago.focus()">
+                        </mat-form-field>
 
-                        <!-- Fila 3: Total General -->
-                        <div class="resumen-row">
-                            <span class="resumen-label-total">Total General:</span>
-                            <span class="resumen-value-total">Bs. {{ getTotalGeneral() | number:'1.2-2' }}</span>
-                        </div>
-                        }
+                        <mat-form-field appearance="outline" class="col-12">
+                            <mat-label>Detalle</mat-label>
+                            <input matInput placeholder=""
+                                [(ngModel)]="reserva.detalle_anticipo"
+                                name="detalle_anticipo"
+                                [readonly]="isDisabled || getSaldoPendientePrevioTotal() <= 0"
+                                #txtDetallePago>
+                        </mat-form-field>
                     </div>
                 </div>
 
-                <!-- CARD 6: COMPROBANTE DE PAGO (IMAGEN) -->
+                <!-- CARD 7: COMPROBANTE DE PAGO (IMAGEN) -->
                 <div class="form-section-card comprobante-card">
                     <div class="section-header d-flex align-items-center justify-content-between flex-wrap gap-2">
                         <div class="d-flex align-items-center gap-2">

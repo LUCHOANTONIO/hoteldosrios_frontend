@@ -327,13 +327,11 @@ export class CatalogoProductoModalComponent implements AfterViewInit {
     if (this.data?.onAgregarItem) {
       this.isProcessing = true;
       try {
-        await this.data.onAgregarItem(item);
-        this.itemsAgregadosCount++;
-        // Reset selección manteniendo listo para el siguiente
-        this.productoSeleccionado = null;
-        this.cantidad = 1;
-        this.precioUnitario = 0;
-        this.subtotal = 0;
+        const agregado = await this.data.onAgregarItem(item);
+        if (agregado !== false) {
+          this.itemsAgregadosCount++;
+          this.dialogRef.close(null);
+        }
       } finally {
         this.isProcessing = false;
       }
