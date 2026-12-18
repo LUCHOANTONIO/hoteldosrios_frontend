@@ -91,14 +91,14 @@
           text-align: right;
           white-space: nowrap;
           color: #2563eb;
-          font-weight: 700;
+          font-weight: 400;
         }
 
         &.td-saldo {
           text-align: right;
           white-space: nowrap;
           color: #16a34a;
-          font-weight: 700;
+          font-weight: 400;
         }
       }
 
@@ -106,13 +106,13 @@
         cursor: pointer;
 
         .td-detalle {
-          font-weight: 600;
+          font-weight: 400;
           color: #1e293b;
         }
 
         .td-monto {
           color: #334155;
-          font-weight: 600;
+          font-weight: 400;
         }
 
         &:hover {
