@@ -20,10 +20,14 @@
 
 /*: TABLA RESUMEN DINAMICA */
 .table-resumen-container {
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
   margin: 0 auto 12px auto;
   border-radius: 8px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   background-color: #ffffff;
 }
@@ -32,6 +36,7 @@
   width: 100%;
   border-collapse: collapse;
   font-family: inherit;
+  table-layout: auto;
 
   thead {
     tr {
@@ -39,15 +44,15 @@
       color: #ffffff;
 
       th {
-        padding: 10px 14px;
-        font-size: 13.5px;
+        padding: 9px 6px;
+        font-size: 12.5px;
         font-weight: 700;
-        letter-spacing: 0.3px;
+        letter-spacing: 0.2px;
 
         &.th-check {
-          width: 48px;
+          width: 36px;
           text-align: center;
-          padding: 8px 4px 8px 12px;
+          padding: 6px 2px 6px 6px;
         }
 
         &.th-detalle {
@@ -55,6 +60,7 @@
         }
 
         &.th-cantidad {
+          width: 42px;
           text-align: center;
           white-space: nowrap;
         }
@@ -63,6 +69,11 @@
         &.th-pagado,
         &.th-saldo {
           text-align: right;
+          white-space: nowrap;
+        }
+
+        &.th-saldo {
+          padding-right: 10px;
         }
       }
     }
@@ -74,20 +85,25 @@
       transition: background-color 0.15s ease;
 
       td {
-        padding: 8px 14px;
-        font-size: 13.5px;
+        padding: 8px 6px;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
 
         &.td-check {
-          width: 48px;
+          width: 36px;
           text-align: center;
-          padding: 4px 4px 4px 12px;
+          padding: 4px 2px 4px 6px;
         }
 
         &.td-detalle {
           text-align: left;
+          white-space: normal;
+          word-break: break-word;
+          line-height: 1.25;
         }
 
         &.td-cantidad {
+          width: 42px;
           text-align: center;
           white-space: nowrap;
         }
@@ -109,6 +125,7 @@
           white-space: nowrap;
           color: #16a34a;
           font-weight: 700;
+          padding-right: 10px;
         }
       }
 
@@ -150,21 +167,45 @@
         .td-detalle,
         .td-monto {
           font-weight: 800;
-          font-size: 14px;
+          font-size: 13px;
           color: #1e293b;
         }
 
         .td-pagado {
           font-weight: 800;
-          font-size: 14px;
+          font-size: 13px;
           color: #2563eb;
         }
 
         .td-saldo {
           font-weight: 800;
-          font-size: 14px;
+          font-size: 13px;
           color: #16a34a;
         }
+      }
+    }
+  }
+}
+
+@media (max-width: 576px) {
+  .table-resumen {
+    thead tr th,
+    tbody tr td {
+      padding: 6px 4px;
+      font-size: 12px;
+    }
+
+    thead tr th.th-saldo,
+    tbody tr td.td-saldo {
+      padding-right: 8px;
+    }
+
+    tbody tr.row-total {
+      .td-detalle,
+      .td-monto,
+      .td-pagado,
+      .td-saldo {
+        font-size: 12px;
       }
     }
   }
