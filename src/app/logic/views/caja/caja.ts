@@ -19,13 +19,10 @@ import { MatInputModule } from '@angular/material/input';
 import { MatCardModule } from '@angular/material/card';
 
 //COMPONENT
-import { CajaFormComponent } from './caja-form/caja-form';
-import { ConfirmarEliminarComponent } from '../../../base/shared/views/confirmar-eliminar/confirmar-eliminar';
 import { ConfirmarComponent } from '../../shared/views/confirmar/confirmar';
-import { ArqueoComponent } from '../arqueo/arqueo';
 
 //VARIOS
-import { AfterViewInit, Component, ViewChild, inject } from '@angular/core';
+import { Component, ViewChild, inject } from '@angular/core';
 
 import { forkJoin } from 'rxjs';
 import { SpanishPaginatorIntl } from '../../../base/utils/spanish-paginator-intl';
@@ -42,31 +39,26 @@ import { PdfViewerComponent } from '../../shared/views/pdf-viewer/pdf-viewer';
   providers: [{ provide: MatPaginatorIntl, useClass: SpanishPaginatorIntl }],
 })
 
-export class CajaComponent implements AfterViewInit {
+export class CajaComponent {
   cajas: CajaModel[] = [];
   caja: CajaModel = new CajaModel();
   buttonEnabled = false; // Deshabilita el botón Add
 
   //Comprobante              
   dialogRef: any;
-  dialogArqueo: any;
   pdf_base64: string = '';
 
-  // displayedColumns: string[] = ['actions', 'usuario','nro_documento', 'fecha_ini', 'fecha_fin', 'estado','arqueo_usd','arqueo_bob','detalle'];
   displayedColumns: string[] = ['actions', 'usuario', 'nro_documento', 'fecha_ini', 'fecha_fin', 'estado', 'detalle'];
   dataSource: MatTableDataSource<CajaModel>;
 
   @ViewChild(MatPaginator) paginator: MatPaginator;
+  readonly dialog = inject(MatDialog);
 
   constructor(
     private cajaService: CajaService,
     private alertService: AlertService
   ) {
     this.cargarDatos();
-  }
-
-  ngAfterViewInit() {
-
   }
 
   cargarDatos() {
@@ -84,73 +76,10 @@ export class CajaComponent implements AfterViewInit {
     });
   }
 
-  mostrarCajas() {
-    this.cajaService.listar().subscribe({
-      next: (res) => {
-        this.cajas = res;
-        this.dataSource = new MatTableDataSource<CajaModel>(res);
-        this.dataSource.paginator = this.paginator;
-      },
-      error: (error) => {
-        console.error(error);
-      }
-    });
-  }
-
-  readonly dialog = inject(MatDialog);
-  mostrarEditar(a: CajaModel) {
-    this.caja = { ...a };//clone
-    const dialogRef = this.dialog.open(CajaFormComponent,
-      {
-        data: { caja: this.caja },
-        width: "98vw",
-        maxWidth: "600px",
-        disableClose: true
-      });
-    this.cambiarfondoFila("azure");
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) this.mostrarCajas();
-      this.cambiarfondoFila("");
-    });
-  }
-
-
-  mostrarConfirmarEliminar(enterAnimationDuration: string, exitAnimationDuration: string, a: CajaModel) {
-    this.caja = a;
-
-    const dialogRef = this.dialog.open(ConfirmarEliminarComponent, {
-      width: '250px',
-      enterAnimationDuration,
-      exitAnimationDuration,
-      data: this.caja.id
-    });
-    this.cambiarfondoFila("MistyRose");
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {//eliminar
-        this.cajaService.eliminar(this.caja.id).subscribe({
-          next: (res) => {
-            this.mostrarCajas();
-          },
-          error: (error) => {
-            console.error(error);
-          }
-        })
-      } else {
-        this.cambiarfondoFila("");//cancelar
-      }
-    });
-  }
-
   //------------------------------------------------------------------------
   busqueda(textoBusqueda: string) {
     const filterValue = textoBusqueda;
     this.dataSource.filter = filterValue.trim().toLowerCase();
-  }
-  //------------------------------------------------------------------------
-  private cambiarfondoFila(color: string) {
-    document.querySelectorAll<HTMLElement>("#fila" + this.caja.id + " td").forEach(celda => {
-      celda.style.backgroundColor = color;
-    });
   }
   //------------------------------------------------------------------------
 
@@ -161,7 +90,7 @@ export class CajaComponent implements AfterViewInit {
       data: { title: "Esta seguro de abrir caja?" }
     });
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {//eliminar
+      if (result) {
         this.cajaService.crear(this.caja).subscribe({
           next: (res) => {
             if (res.correcto) {
@@ -184,11 +113,10 @@ export class CajaComponent implements AfterViewInit {
   confirmarCerrarCaja() {
     const dialogRef = this.dialog.open(ConfirmarComponent, {
       width: '250px',
-      // data: "Esta seguro de cerrar caja?"
       data: { title: "Esta seguro de cerrar caja?" }
     });
     dialogRef.afterClosed().subscribe(result => {
-      if (result) {//eliminar
+      if (result) {
         this.cajaService.cerrar().subscribe({
           next: (res) => {
             if (res.correcto) {
@@ -219,15 +147,6 @@ export class CajaComponent implements AfterViewInit {
         //Sin acciones
       }
     })
-  }
-
-  arqueoCaja(caja_id: number, estado_id: number): void {
-    this.dialogArqueo = this.dialog.open(ArqueoComponent, {
-      width: '50vw',
-      maxWidth: '95vw',
-      data: { caja_id, estado_id },
-      disableClose: true,
-    });
   }
 
   private cargarVisorPdf(pdf_base64: string, titulo_documento: string): void {
