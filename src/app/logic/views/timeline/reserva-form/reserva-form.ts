@@ -1626,6 +1626,7 @@ export class ReservaFormComponent {
     index: number;
     transaccion_id: number | null;
     detalle: string;
+    cantidad: number;
     monto: number;
     pagadoPrevio: number;
     saldoPrevio: number;
@@ -1645,6 +1646,7 @@ export class ReservaFormComponent {
       index: number;
       transaccion_id: number | null;
       detalle: string;
+      cantidad: number;
       monto: number;
       pagadoPrevio: number;
       saldoPrevio: number;
@@ -1655,6 +1657,7 @@ export class ReservaFormComponent {
         index: -1,
         transaccion_id: baseDet ? Number(baseDet.id || baseDet.transaccion_id) : null,
         detalle: this.getDetalleBaseResumen(),
+        cantidad: this.getNoches(),
         monto: montoBase,
         pagadoPrevio: pagadoBasePrevio,
         saldoPrevio: this.redondearMoneda(Math.max(0, montoBase - pagadoBasePrevio))
@@ -1693,6 +1696,7 @@ export class ReservaFormComponent {
         index: idx,
         transaccion_id: trId > 0 ? trId : null,
         detalle: (t.descripcion || 'SERVICIO').trim(),
+        cantidad: Number(t.cantidad) || 0,
         monto: montoSrv,
         pagadoPrevio: pagadoSrvPrevio,
         saldoPrevio: this.redondearMoneda(Math.max(0, montoSrv - pagadoSrvPrevio))
@@ -1720,6 +1724,7 @@ export class ReservaFormComponent {
     index: number;
     transaccion_id: number | null;
     detalle: string;
+    cantidad: number;
     monto: number;
     pagadoPrevio: number;
     saldoPrevio: number;
@@ -2233,6 +2238,18 @@ export class ReservaFormComponent {
         resolve(true);
       }
     });
+  }
+
+  eliminarItemResumen(item: { is_base: number; index: number; transaccion_id: number | null }, event?: Event): void {
+    if (event) {
+      event.stopPropagation();
+    }
+    if (this.isDisabled || item.is_base === 1) return;
+    const lista = Array.isArray(this.reserva?.transacciones) ? this.reserva.transacciones : [];
+    const target = item.index >= 0 && item.index < lista.length ? lista[item.index] : null;
+    if (target) {
+      this.eliminarServicioAdicional(item.index, target);
+    }
   }
 
   eliminarServicioAdicional(index: number, item: TransaccionModel): void {

@@ -54,6 +54,11 @@
           text-align: left;
         }
 
+        &.th-cantidad {
+          text-align: center;
+          white-space: nowrap;
+        }
+
         &.th-monto,
         &.th-pagado,
         &.th-saldo {
@@ -80,6 +85,11 @@
 
         &.td-detalle {
           text-align: left;
+        }
+
+        &.td-cantidad {
+          text-align: center;
+          white-space: nowrap;
         }
 
         &.td-monto {

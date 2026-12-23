@@ -15,6 +15,7 @@
                                 <mat-checkbox [checked]="isAllPaid()" [disabled]="true"></mat-checkbox>
                             </th>
                             <th class="th-detalle">Detalle</th>
+                            <th class="th-cantidad">Cant.</th>
                             <th class="th-monto">Monto</th>
                             <th class="th-pagado">Pagado</th>
                             <th class="th-saldo">Saldo</th>
@@ -31,6 +32,7 @@
                                 </mat-checkbox>
                             </td>
                             <td class="td-detalle">{{ getDetalleItem(item) }}</td>
+                            <td class="td-cantidad">{{ item.cantidad }}</td>
                             <td class="td-monto">Bs. {{ item.monto | number:'1.2-2' }}</td>
                             <td class="td-pagado">Bs. {{ item.pagado | number:'1.2-2' }}</td>
                             <td class="td-saldo">Bs. {{ item.saldo | number:'1.2-2' }}</td>
@@ -39,6 +41,7 @@
                         <tr class="row-total">
                             <td class="td-check"></td>
                             <td class="td-detalle">TOTAL</td>
+                            <td class="td-cantidad"></td>
                             <td class="td-monto">Bs. {{ balance()?.total | number:'1.2-2' }}</td>
                             <td class="td-pagado">Bs. {{ balance()?.pago | number:'1.2-2' }}</td>
                             <td class="td-saldo">Bs. {{ balance()?.saldo | number:'1.2-2' }}</td>

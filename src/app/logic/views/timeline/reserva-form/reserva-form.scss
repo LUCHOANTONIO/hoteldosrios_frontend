@@ -1040,11 +1040,42 @@
   }
 }
 
+.btn-delete-resumen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #dc2626;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: #fee2e2;
+    color: #b91c1c;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
 .table-resumen-container {
   width: 100%;
   margin: 0 auto 14px auto;
   border-radius: 8px;
-  overflow-x: auto;
+  overflow: hidden;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   background-color: #ffffff;
 }
@@ -1053,6 +1084,7 @@
   width: 100%;
   border-collapse: collapse;
   font-family: inherit;
+  table-layout: auto;
 
   thead {
     tr {
@@ -1060,19 +1092,25 @@
       color: #ffffff;
 
       th {
-        padding: 9px 8px;
+        padding: 9px 4px;
         font-size: 12.5px;
-        font-weight: 600;
+        font-weight: 700;
         letter-spacing: 0.2px;
 
         &.th-check {
-          width: 36px;
+          width: 30px;
           text-align: center;
-          padding: 6px 2px 6px 6px;
+          padding: 4px 0 4px 2px;
         }
 
         &.th-detalle {
           text-align: left;
+          white-space: nowrap;
+        }
+
+        &.th-cantidad {
+          width: 40px;
+          text-align: center;
           white-space: nowrap;
         }
 
@@ -1082,48 +1120,75 @@
           text-align: right;
           white-space: nowrap;
         }
+
+        &.th-accion {
+          width: 28px;
+          text-align: center;
+          padding: 4px 2px 4px 0;
+        }
       }
     }
   }
 
   tbody {
     tr {
-      border-bottom: 1px solid #f0f3f6;
+      border-bottom: 1px solid #e2e8f0;
       transition: background-color 0.15s ease;
 
       td {
-        padding: 7px 8px;
-        font-size: 12.5px;
+        padding: 8px 4px;
+        font-size: 13px;
         font-weight: 400;
+        font-variant-numeric: tabular-nums;
 
         &.td-check {
-          width: 36px;
+          width: 30px;
           text-align: center;
-          padding: 4px 2px 4px 6px;
+          padding: 2px 0 2px 2px;
         }
 
         &.td-detalle {
           text-align: left;
+          white-space: normal;
+          word-break: break-word;
+          line-height: 1.25;
+          font-weight: 400;
+          color: #0f172a;
+        }
+
+        &.td-cantidad {
+          width: 40px;
+          text-align: center;
           white-space: nowrap;
+          font-weight: 400;
+          color: #0f172a;
         }
 
         &.td-monto {
           text-align: right;
           white-space: nowrap;
+          font-weight: 400;
+          color: #1e293b;
         }
 
         &.td-pagado {
           text-align: right;
           white-space: nowrap;
-          color: #2563eb;
+          color: #1d4ed8;
           font-weight: 400;
         }
 
         &.td-saldo {
           text-align: right;
           white-space: nowrap;
-          color: #16a34a;
+          color: #15803d;
           font-weight: 400;
+        }
+
+        &.td-accion {
+          width: 28px;
+          text-align: center;
+          padding: 2px 2px 2px 0;
         }
       }
 
@@ -1132,11 +1197,11 @@
 
         .td-detalle {
           font-weight: 400;
-          color: #1e293b;
+          color: #0f172a;
         }
 
         .td-monto {
-          color: #334155;
+          color: #1e293b;
           font-weight: 400;
         }
 
@@ -1158,27 +1223,27 @@
       }
 
       &.row-total {
-        background-color: #f1f5f9;
-        border-top: 1px solid #e2e8f0;
+        background-color: #e2e8f0;
+        border-top: 2px solid #cbd5e1;
         border-bottom: none;
 
         .td-detalle,
         .td-monto {
-          font-weight: 700;
-          font-size: 13px;
-          color: #1e293b;
+          font-weight: 800;
+          font-size: 13.5px;
+          color: #0f172a;
         }
 
         .td-pagado {
-          font-weight: 700;
-          font-size: 13px;
-          color: #2563eb;
+          font-weight: 800;
+          font-size: 13.5px;
+          color: #1d4ed8;
         }
 
         .td-saldo {
-          font-weight: 700;
-          font-size: 13px;
-          color: #16a34a;
+          font-weight: 800;
+          font-size: 13.5px;
+          color: #15803d;
         }
       }
     }
