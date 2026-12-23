@@ -2240,11 +2240,15 @@ export class ReservaFormComponent {
     });
   }
 
-  eliminarItemResumen(item: { is_base: number; index: number; transaccion_id: number | null }, event?: Event): void {
+  eliminarItemResumen(item: { is_base: number; index: number; transaccion_id: number | null; pagadoPrevio?: number }, event?: Event): void {
     if (event) {
       event.stopPropagation();
     }
     if (this.isDisabled || item.is_base === 1) return;
+    if ((Number(item.pagadoPrevio) || 0) > 0) {
+      this.alertService.show("No se puede eliminar un producto o servicio que ya tiene un pago registrado", { duration: 4000, type: 'warning' });
+      return;
+    }
     const lista = Array.isArray(this.reserva?.transacciones) ? this.reserva.transacciones : [];
     const target = item.index >= 0 && item.index < lista.length ? lista[item.index] : null;
     if (target) {
@@ -2254,6 +2258,15 @@ export class ReservaFormComponent {
 
   eliminarServicioAdicional(index: number, item: TransaccionModel): void {
     if (this.isDisabled) return;
+
+    if (item.id && item.id > 0) {
+      const detalles = this.balance()?.detalles || [];
+      const detalleItem = detalles.find((d: any) => Number(d.transaccion_id || d.id) === Number(item.id));
+      if (detalleItem && (Number(detalleItem.pagado) || 0) > 0) {
+        this.alertService.show("No se puede eliminar un producto o servicio que ya tiene un pago registrado", { duration: 4000, type: 'warning' });
+        return;
+      }
+    }
 
     const dialogRef = this.dialog.open(ConfirmarEliminarComponent, {
       width: '250px',

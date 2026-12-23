@@ -333,7 +333,7 @@
                                     <td class="td-pagado">{{ item.pagadoMostrar | number:'1.2-2' }}</td>
                                     <td class="td-saldo">{{ item.saldoMostrar | number:'1.2-2' }}</td>
                                     <td class="td-accion" (click)="$event.stopPropagation()">
-                                        @if (item.is_base === 0) {
+                                        @if (item.is_base === 0 && item.pagadoPrevio <= 0) {
                                         <button type="button" class="btn-delete-resumen"
                                             (click)="eliminarItemResumen(item, $event)"
                                             [disabled]="isDisabled"
