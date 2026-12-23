@@ -918,8 +918,8 @@
 /* DIÁLOGOS RESPONSIVOS Y FULLSCREEN EN MÓVILES (OCUPA TODO EL ESPACIO) */
 ::ng-deep .cdk-overlay-pane.reserva-externa-fullscreen-dialog,
 ::ng-deep .cdk-overlay-pane.mobile-fullscreen-dialog {
-  max-width: 720px !important;
-  width: 95vw !important;
+  max-width: 600px !important;
+  width: 98vw !important;
   max-height: 92vh !important;
   margin: auto !important;
   display: flex !important;

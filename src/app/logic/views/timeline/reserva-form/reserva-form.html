@@ -206,6 +206,7 @@
                     </mat-form-field>
                     }
 
+                    @if (!is_externo) {
                     <mat-form-field appearance="outline" [ngClass]="isFullDay() ? 'col-12 col-md-6' : 'col-12'">
                         <mat-label>Bus / Transporte (Opcional)</mat-label>
                         <mat-icon matPrefix class="me-2 text-primary">directions_bus</mat-icon>
@@ -220,6 +221,7 @@
                             }
                         </mat-select>
                     </mat-form-field>
+                    }
                 </div>
                 </div>
 

@@ -530,8 +530,8 @@ export class ReservaExternaComponent implements OnInit {
         items: { update: () => { }, get: () => [], remove: () => { } },
         updateGroupsSignal: signal<number | null>(null)
       },
-      width: isMobile ? '100vw' : '720px',
-      maxWidth: isMobile ? '100vw' : '95vw',
+      width: isMobile ? '100vw' : '98vw',
+      maxWidth: isMobile ? '100vw' : '600px',
       height: isMobile ? '100dvh' : 'auto',
       maxHeight: isMobile ? '100dvh' : '92vh',
       panelClass: ['reserva-externa-fullscreen-dialog'],
@@ -583,8 +583,8 @@ export class ReservaExternaComponent implements OnInit {
         cotizaciones: this.cotizacionesSignal,
         is_externo: true
       },
-      width: isMobile ? '100vw' : '720px',
-      maxWidth: isMobile ? '100vw' : '95vw',
+      width: isMobile ? '100vw' : '98vw',
+      maxWidth: isMobile ? '100vw' : '600px',
       height: isMobile ? '100dvh' : 'auto',
       maxHeight: isMobile ? '100dvh' : '92vh',
       panelClass: ['reserva-externa-fullscreen-dialog'],
