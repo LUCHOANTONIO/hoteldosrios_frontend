@@ -1,7 +1,7 @@
-import { Component, Inject, ViewChild, AfterViewInit, inject } from '@angular/core';
+import { Component, Inject, ViewChild, AfterViewInit, TemplateRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -64,9 +64,12 @@ export class CatalogoProductoModalComponent implements AfterViewInit {
   displayedColumns: string[] = ['select', 'categoria', 'descripcion', 'precio'];
   dataSource: MatTableDataSource<ProductoModel>;
   @ViewChild(MatPaginator) paginator!: MatPaginator;
+  @ViewChild('modalCantidadPrecio') modalCantidadPrecio!: TemplateRef<any>;
 
+  private dialog = inject(MatDialog);
   private productoService = inject(ProductoService, { optional: true });
   private categoriaService = inject(CategoriaService, { optional: true });
+  private subDialogRef: MatDialogRef<any> | null = null;
 
   productos: ProductoModel[] = [];
   categorias: CategoriaModel[] = [];
@@ -110,9 +113,6 @@ export class CatalogoProductoModalComponent implements AfterViewInit {
           this.productos = prods;
           this.extraerCategoriasDeProductos();
           this.aplicarFiltros();
-          if (!this.productoSeleccionado && this.productos.length > 0) {
-            this.seleccionarProducto(this.productos[0]);
-          }
         },
         error: (err) => console.error("Error al cargar productos en modal catalogo:", err)
       });
@@ -139,15 +139,6 @@ export class CatalogoProductoModalComponent implements AfterViewInit {
     }
 
     this.dataSource = new MatTableDataSource<ProductoModel>(this.productos);
-
-    if (data?.productoSeleccionadoId) {
-      const inicial = this.productos.find(p => p.id === data.productoSeleccionadoId);
-      if (inicial) {
-        this.seleccionarProducto(inicial);
-      }
-    } else if (this.productos.length > 0) {
-      this.seleccionarProducto(this.productos[0]);
-    }
   }
 
   ngAfterViewInit() {
@@ -255,13 +246,40 @@ export class CatalogoProductoModalComponent implements AfterViewInit {
   }
 
   seleccionarProducto(producto: ProductoModel) {
-    if (this.productoSeleccionado?.id === producto.id) {
-      return;
-    }
     this.productoSeleccionado = producto;
     this.cantidad = 1; // Cantidad por defecto 1
     this.precioUnitario = Number(producto.precio) || 0;
     this.calcularSubtotal();
+    this.abrirModalCantidadPrecio();
+  }
+
+  abrirModalCantidadPrecio() {
+    if (!this.modalCantidadPrecio || !this.productoSeleccionado) return;
+    if (this.subDialogRef) {
+      this.subDialogRef.close();
+      this.subDialogRef = null;
+    }
+    this.subDialogRef = this.dialog.open(this.modalCantidadPrecio, {
+      width: '460px',
+      maxWidth: '94vw',
+      autoFocus: false,
+      panelClass: 'modal-cantidad-precio-pane'
+    });
+    this.subDialogRef.afterClosed().subscribe(() => {
+      this.subDialogRef = null;
+      this.productoSeleccionado = null;
+      this.cantidad = 1;
+      this.precioUnitario = 0;
+      this.subtotal = 0;
+    });
+  }
+
+  cancelarModalCantidadPrecio() {
+    if (this.subDialogRef) {
+      this.subDialogRef.close();
+    } else {
+      this.deseleccionarProducto();
+    }
   }
 
   incrementarCantidad() {
@@ -330,6 +348,10 @@ export class CatalogoProductoModalComponent implements AfterViewInit {
         const agregado = await this.data.onAgregarItem(item);
         if (agregado !== false) {
           this.itemsAgregadosCount++;
+          if (this.subDialogRef) {
+            this.subDialogRef.close();
+            this.subDialogRef = null;
+          }
           this.dialogRef.close(null);
         }
       } finally {
@@ -348,10 +370,18 @@ export class CatalogoProductoModalComponent implements AfterViewInit {
     if (item.cantidad <= 0) return;
     if (item.precio_unitario < 0) return;
 
+    if (this.subDialogRef) {
+      this.subDialogRef.close();
+      this.subDialogRef = null;
+    }
     this.dialogRef.close(item);
   }
 
   cerrar() {
+    if (this.subDialogRef) {
+      this.subDialogRef.close();
+      this.subDialogRef = null;
+    }
     this.dialogRef.close(null);
   }
 }

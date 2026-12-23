@@ -131,83 +131,80 @@
       class="bg-light border-top border-bottom catalogo-paginator"></mat-paginator>
   </mat-dialog-content>
 
-  <!-- PANEL INFERIOR FIJO: REGISTRO DE CANTIDAD, PRECIO Y BOTÓN AGREGAR -->
-  <div class="panel-seleccion-container p-2 p-sm-3">
-    @if (!productoSeleccionado) {
-    <div class="empty-selection-box d-flex align-items-center justify-content-center gap-2 py-2 px-3 text-muted">
-      <mat-icon class="text-primary fs-5">touch_app</mat-icon>
-      <span class="small fw-medium">Toca un producto o servicio de la lista para agregarlo</span>
-    </div>
-    } @else {
-    <div class="card-producto-activo animate-fade-in">
-      <!-- Info del Producto Elegido -->
-      <div class="producto-activo-header d-flex align-items-center justify-content-between mb-2">
+  <!-- MODAL SECUNDARIO: CANTIDAD Y PRECIO AL SELECCIONAR UNA OPCIÓN -->
+  <ng-template #modalCantidadPrecio>
+    @if (productoSeleccionado) {
+    <div class="cantidad-precio-modal">
+      <div class="cp-modal-header">
         <div class="d-flex align-items-center gap-2 text-truncate me-2">
-          <mat-icon class="text-success fs-5 flex-shrink-0">check_circle</mat-icon>
-          <span class="producto-activo-titulo text-truncate" [title]="productoSeleccionado.descripcion">
+          <mat-icon class="text-success flex-shrink-0">check_circle</mat-icon>
+          <span class="cp-modal-titulo text-truncate" [title]="productoSeleccionado.descripcion">
             {{ productoSeleccionado.descripcion }}
           </span>
           <span class="pill-categoria text-uppercase flex-shrink-0">
             {{ getCategoriaDescripcion(productoSeleccionado) }}
           </span>
         </div>
-        <button type="button" class="btn-deseleccionar" (click)="deseleccionarProducto()" matTooltip="Deseleccionar">
+        <button type="button" class="btn-deseleccionar" (click)="cancelarModalCantidadPrecio()" matTooltip="Cerrar">
           <mat-icon>close</mat-icon>
         </button>
       </div>
 
-      <!-- Controles de Registro Adaptados a Móvil y Pantallas Grandes -->
-      <div class="registro-grid">
-        <!-- Control Cantidad con Stepper para fácil manejo táctil -->
-        <div class="registro-item registro-cantidad">
-          <label class="registro-label">Cantidad</label>
-          <div class="stepper-group">
-            <button type="button" class="btn-stepper btn-minus" (click)="decrementarCantidad()" [disabled]="cantidad <= 1" aria-label="Disminuir cantidad">
-              <mat-icon>remove</mat-icon>
-            </button>
-            <input type="number" class="stepper-input" [(ngModel)]="cantidad" (input)="calcularSubtotal()"
-              min="1" step="1" (keydown)="bloquearNegativos($event)" required>
-            <button type="button" class="btn-stepper btn-plus" (click)="incrementarCantidad()" aria-label="Aumentar cantidad">
-              <mat-icon>add</mat-icon>
-            </button>
+      <div class="cp-modal-body">
+        <div class="cp-registro-grid">
+          <!-- Control Cantidad -->
+          <div class="registro-item registro-cantidad">
+            <label class="registro-label">Cantidad</label>
+            <div class="stepper-group">
+              <button type="button" class="btn-stepper btn-minus" (click)="decrementarCantidad()" [disabled]="cantidad <= 1" aria-label="Disminuir cantidad">
+                <mat-icon>remove</mat-icon>
+              </button>
+              <input type="number" class="stepper-input" [(ngModel)]="cantidad" (input)="calcularSubtotal()"
+                min="1" step="1" (keydown)="bloquearNegativos($event)" required>
+              <button type="button" class="btn-stepper btn-plus" (click)="incrementarCantidad()" aria-label="Aumentar cantidad">
+                <mat-icon>add</mat-icon>
+              </button>
+            </div>
+          </div>
+
+          <!-- Control Precio Unitario -->
+          <div class="registro-item registro-precio">
+            <label class="registro-label">Precio Unit. (Bs.)</label>
+            <div class="precio-input-wrapper">
+              <span class="precio-prefix">Bs.</span>
+              <input type="number" class="precio-input" [(ngModel)]="precioUnitario" (input)="calcularSubtotal()"
+                min="0" step="any" (keydown)="bloquearSignosNegativos($event)" placeholder="0.00" required>
+            </div>
+          </div>
+
+          <!-- Subtotal Calculado -->
+          <div class="registro-item registro-subtotal">
+            <label class="registro-label text-success">Subtotal</label>
+            <div class="subtotal-box w-100">
+              <span class="subtotal-monto">Bs. {{ subtotal | number:'1.2-2' }}</span>
+            </div>
           </div>
         </div>
+      </div>
 
-        <!-- Control Precio Unitario -->
-        <div class="registro-item registro-precio">
-          <label class="registro-label">Precio Unit. (Bs.)</label>
-          <div class="precio-input-wrapper">
-            <span class="precio-prefix">Bs.</span>
-            <input type="number" class="precio-input" [(ngModel)]="precioUnitario" (input)="calcularSubtotal()"
-              min="0" step="any" (keydown)="bloquearSignosNegativos($event)" placeholder="0.00" required>
-          </div>
-        </div>
-
-        <!-- Subtotal Calculado -->
-        <div class="registro-item registro-subtotal">
-          <label class="registro-label text-success">Subtotal</label>
-          <div class="subtotal-box w-100">
-            <span class="subtotal-monto">Bs. {{ subtotal | number:'1.2-2' }}</span>
-          </div>
-        </div>
-
-        <!-- Botón Agregar -->
-        <div class="registro-item registro-boton">
-          <button type="button" class="btn-action-seguir w-100"
-            (click)="agregarItemYSeguir()"
-            [disabled]="!productoSeleccionado || isProcessing || cantidad <= 0 || precioUnitario < 0"
-            matTooltip="Agregar servicio a la reserva">
-            @if (isProcessing) {
-            <mat-spinner diameter="18" class="me-1"></mat-spinner>
-            } @else {
-            <mat-icon>add_circle</mat-icon>
-            }
-            <span class="btn-label">Agregar</span>
-          </button>
-        </div>
+      <div class="cp-modal-footer">
+        <button type="button" class="btn-action-cancelar" (click)="cancelarModalCantidadPrecio()" [disabled]="isProcessing">
+          Cancelar
+        </button>
+        <button type="button" class="btn-action-seguir"
+          (click)="agregarItemYSeguir()"
+          [disabled]="!productoSeleccionado || isProcessing || cantidad <= 0 || precioUnitario < 0"
+          matTooltip="Agregar servicio a la reserva">
+          @if (isProcessing) {
+          <mat-spinner diameter="18" class="me-1"></mat-spinner>
+          } @else {
+          <mat-icon>add_circle</mat-icon>
+          }
+          <span class="btn-label">Agregar</span>
+        </button>
       </div>
     </div>
     }
-  </div>
+  </ng-template>
 
 </div>

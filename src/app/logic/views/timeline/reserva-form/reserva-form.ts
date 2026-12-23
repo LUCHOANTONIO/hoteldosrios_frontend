@@ -317,9 +317,8 @@ export class ReservaFormComponent {
       this.cargarDisponibilidadBuses();
       this.calcularTotal();
 
-      if (this.is_externo && (!this.reserva.id || this.reserva.id <= 0) && !this.reserva.forma_pago_id && this.forma_pagos && this.forma_pagos.length > 0) {
-        const efectivo = this.forma_pagos.find(f => f.descripcion && f.descripcion.toLowerCase().includes('efectivo'));
-        this.reserva.forma_pago_id = efectivo ? efectivo.id : this.forma_pagos[0].id;
+      if (!this.reserva.id || this.reserva.id <= 0) {
+        this.reserva.forma_pago_id = null as any;
       }
 
       if (this.reserva.id > 0) {
@@ -857,18 +856,26 @@ export class ReservaFormComponent {
   submitReserva(f: NgForm) {
     if (f.valid) {
       if (!this.reserva.nombre || !this.reserva.nombre.trim()) {
+        f.form.controls['nombre']?.setErrors({ required: true });
+        f.form.controls['nombre']?.markAsTouched();
         this.alertService.show("El nombre es obligatorio", { duration: 5000, type: 'info' });
         return;
       }
       if (!this.reserva.primer_apellido || !this.reserva.primer_apellido.trim()) {
+        f.form.controls['primer_apellido']?.setErrors({ required: true });
+        f.form.controls['primer_apellido']?.markAsTouched();
         this.alertService.show("El primer apellido es obligatorio", { duration: 5000, type: 'info' });
         return;
       }
       if (!this.reserva.fecha_ini) {
+        f.form.controls['fecha_ini']?.setErrors({ required: true });
+        f.form.controls['fecha_ini']?.markAsTouched();
         this.alertService.show("La fecha inicial es obligatoria", { duration: 5000, type: 'info' });
         return;
       }
       if (!this.reserva.total || Number(this.reserva.total) <= 0) {
+        f.form.controls['total']?.setErrors({ required: true });
+        f.form.controls['total']?.markAsTouched();
         this.alertService.show("El monto no puede ser vacío o cero", { duration: 5000, type: 'info' });
         return;
       }
@@ -899,27 +906,17 @@ export class ReservaFormComponent {
         this.alertService.show(`El monto no puede superar el saldo pendiente de Bs. ${saldoPendientePrevio.toFixed(2)}`, { duration: 5000, type: 'warning' });
         return;
       }
-      if (this.is_externo) {
-        const yaPagadoVal = this.getYaPagado();
-        if ((!this.reserva.id || this.reserva.id <= 0) && anticipoVal <= 0) {
-          this.alertService.show("El pago o anticipo es obligatorio", { duration: 5000, type: 'warning' });
-          return;
-        }
-        if (this.reserva.id > 0 && yaPagadoVal <= 0 && anticipoVal <= 0) {
-          this.alertService.show("El pago o anticipo es obligatorio", { duration: 5000, type: 'warning' });
-          return;
-        }
-        if (anticipoVal > 0 && !this.reserva.forma_pago_id) {
-          this.alertService.show("Debe seleccionar la forma de pago", { duration: 5000, type: 'warning' });
-          return;
-        }
-      } else {
-        if (anticipoVal > 0 && (!this.reserva.id || this.isEditReserva)) {
-          if (!this.reserva.forma_pago_id) {
-            this.alertService.show("Debe seleccionar la forma de pago", { duration: 5000, type: 'info' });
-            return;
-          }
-        }
+      if (saldoPendientePrevio > 0 && anticipoVal <= 0) {
+        f.form.controls['anticipo']?.setErrors({ required: true });
+        f.form.controls['anticipo']?.markAsTouched();
+        this.alertService.show("El pago no puede ser vacío o cero", { duration: 5000, type: 'warning' });
+        return;
+      }
+      if (anticipoVal > 0 && !this.reserva.forma_pago_id) {
+        f.form.controls['forma_pago_id']?.setErrors({ required: true });
+        f.form.controls['forma_pago_id']?.markAsTouched();
+        this.alertService.show("Debe seleccionar la forma de pago", { duration: 5000, type: 'warning' });
+        return;
       }
       const tieneComprobante = !!this.comprobanteFile || (!this.eliminarComprobanteFlag && (!!this.comprobantePreviewUrl || !!this.reserva.comprobante_pago));
       if (!tieneComprobante) {
@@ -970,6 +967,11 @@ export class ReservaFormComponent {
         this.crearReserva();
       }
     } else {
+      f.form.markAllAsTouched();
+      Object.values(f.form.controls).forEach(control => {
+        control.markAsTouched();
+        control.updateValueAndValidity({ onlySelf: true });
+      });
       this.alertService.show("Debe llenar todos los campos requeridos", { duration: 5000, type: 'info' });
     }
   }
@@ -1816,9 +1818,7 @@ export class ReservaFormComponent {
 
   isMontoPagoRequerido(): boolean {
     if (this.isDisabled) return false;
-    if (!this.is_externo) return false;
-    if (!this.reserva?.id || this.reserva.id <= 0) return true;
-    return this.getYaPagado() <= 0;
+    return this.getSaldoPendientePrevioTotal() > 0;
   }
 
   isFormaPagoRequerida(): boolean {
@@ -1884,7 +1884,6 @@ export class ReservaFormComponent {
 
     const totalSel = this.redondearMoneda(seleccionados.reduce((acc, it) => acc + it.saldoPrevio, 0));
     this.reserva.anticipo = totalSel;
-    this.asegurarFormaPagoPorDefecto();
 
     if (seleccionados.length === 1) {
       this.reserva.detalle_anticipo = `Pago ${seleccionados[0].detalle}`;
@@ -1922,8 +1921,6 @@ export class ReservaFormComponent {
       this.reserva.detalle_anticipo = '';
       return;
     }
-
-    this.asegurarFormaPagoPorDefecto();
 
     const pendientes = this.buildRawResumenItems().filter(it => it.saldoPrevio > 0);
     let restante = monto;
