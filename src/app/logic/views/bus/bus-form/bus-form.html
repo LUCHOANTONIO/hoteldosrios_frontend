@@ -1,0 +1,34 @@
+<form autocomplete="off" (ngSubmit)="submit(f)" #f="ngForm" appPreventEnterSubmit appAnimarPerderFoco [dialogRef]="dialogRef">
+
+    <h1 mat-dialog-title cdkDrag cdkDragRootElement=".cdk-overlay-pane" cdkDragHandle class="text-bg-dark dialog-header">
+      <span class="d-inline-flex align-items-center gap-2">
+        <mat-icon>directions_bus</mat-icon>
+        BUS
+      </span>
+      <button mat-icon-button mat-dialog-close type="button">
+        <mat-icon style="color:white">close</mat-icon>
+      </button>
+    </h1>
+
+    <mat-dialog-content class="mat-typography row row-cols-1 px-0 pt-2">
+        <mat-form-field class="col-lg-8 col-md-8 col-sm-8 col-xs-12">
+            <mat-label>Descripción</mat-label>
+            <mat-icon matPrefix class="me-2 text-primary">directions_bus</mat-icon>
+            <input matInput placeholder="" [(ngModel)]="bus.descripcion" name="descripcion" maxlength="100" required>
+        </mat-form-field>
+
+        <mat-form-field class="col-lg-4 col-md-4 col-sm-4 col-xs-12">
+            <mat-label>Cantidad</mat-label>
+            <input matInput type="number" min="1" placeholder="" [(ngModel)]="bus.cantidad" name="cantidad" required>
+        </mat-form-field>
+    </mat-dialog-content>
+
+    <mat-dialog-actions class="d-flex justify-content-around bg-light">
+        <button mat-raised-button type="button" [mat-dialog-close]="null" class="bg-primary text-white">Cancelar</button>
+        <button mat-raised-button type="submit" class="bg-success text-black" appBotonGuardar [form]="f">
+            <mat-icon class="d-none"><mat-spinner diameter="18"></mat-spinner></mat-icon>
+            Guardar
+        </button>
+    </mat-dialog-actions>
+
+</form>

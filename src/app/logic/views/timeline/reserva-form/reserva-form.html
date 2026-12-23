@@ -136,7 +136,7 @@
                         <mat-select placeholder="" [(ngModel)]="reserva.habitacion_id" name="habitacion_id"
                             [disabled]="isDisabled" #cboHabitacion (selectionChange)="changeHabitacion($event)"
                             (keydown.enter)="cboCanalReserva.focus()" appPreventEnterSelect required>
-                            @for (x of habitaciones;track $index) {
+                            @for (x of getHabitacionesSelect();track $index) {
                             <mat-option [value]="x.id">
                                 {{ getNombreHabitacion(x) }}
                             </mat-option>
@@ -160,7 +160,7 @@
                             <mat-select-trigger>
                                 {{ getSelectedHabitacionesText() }}
                             </mat-select-trigger>
-                            @for (x of habitaciones; track $index) {
+                            @for (x of getHabitacionesSelect(); track $index) {
                             <mat-option [value]="x.id">
                                 {{ getNombreHabitacionMulti(x) }}
                             </mat-option>
@@ -189,7 +189,7 @@
                     <mat-form-field appearance="outline" class="col-12 col-md-6">
                         <mat-label>{{ isFullDay() ? 'Fecha' : 'Fecha Inicial' }}</mat-label>
                         <input matInput [matDatepicker]="picker_fecha_ini" [(ngModel)]="reserva.fecha_ini"
-                            name="fecha_ini" [readonly]="isDisabled" #txtFechaIni required>
+                            name="fecha_ini" [readonly]="isDisabled" (dateChange)="onFechaIniBusChange()" #txtFechaIni required>
                         <mat-datepicker-toggle matIconSuffix [for]="picker_fecha_ini"
                             [disabled]="isDisabled"></mat-datepicker-toggle>
                         <mat-datepicker #picker_fecha_ini [disabled]="isDisabled"></mat-datepicker>
@@ -206,24 +206,20 @@
                     </mat-form-field>
                     }
 
-                    <div [ngClass]="isFullDay() ? 'col-12 col-md-6 d-flex align-items-start' : 'col-12 d-flex align-items-start mb-3'">
-                        <div class="transporte-check-box"
-                            [class.active]="isConTransporte()"
-                            [class.disabled]="isDisabled"
-                            (click)="toggleTransporte()">
-                            <div class="transporte-left">
-                                <mat-icon class="transporte-icon">directions_bus</mat-icon>
-                                <span class="transporte-title">{{ isConTransporte() ? 'Con Transporte' : 'Sin Transporte' }}</span>
-                            </div>
-                            <mat-checkbox
-                                color="primary"
-                                [checked]="isConTransporte()"
-                                [disabled]="isDisabled"
-                                (click)="$event.stopPropagation()"
-                                (change)="onTransporteChange($event.checked)">
-                            </mat-checkbox>
-                        </div>
-                    </div>
+                    <mat-form-field appearance="outline" [ngClass]="isFullDay() ? 'col-12 col-md-6' : 'col-12'">
+                        <mat-label>Bus / Transporte (Opcional)</mat-label>
+                        <mat-icon matPrefix class="me-2 text-primary">directions_bus</mat-icon>
+                        <mat-select [(ngModel)]="reserva.bus_id" name="bus_id"
+                            [disabled]="isDisabled" (selectionChange)="onBusChange($event.value)"
+                            appPreventEnterSelect>
+                            <mat-option [value]="null">-- Sin Transporte --</mat-option>
+                            @for (b of busesDisponibles; track b.id) {
+                            <mat-option [value]="b.id">
+                                {{ b.descripcion }}
+                            </mat-option>
+                            }
+                        </mat-select>
+                    </mat-form-field>
                 </div>
                 </div>
 

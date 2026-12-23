@@ -12,6 +12,7 @@ import { TransaccionModel } from '../../../models/transaccion.model';
 import { EstadoCivilModel } from '../../../../base/models/estadocivil.model';
 import { CategoriaModel } from '../../../models/categoria.model';
 import { TipoHabitacionModel } from '../../../models/tipo_habitacion.model';
+import { BusModel } from '../../../models/bus.model';
 
 //COMPONENT
 import { HuespedFormComponent } from '../huesped-form/huesped-form';
@@ -41,6 +42,7 @@ import { TransaccionService } from '../../../services/transaccion.service';
 import { PermisoService } from '../../../../base/services/permiso.service';
 import { CategoriaService } from '../../../services/categoria.service';
 import { MovimientoService } from '../../../services/movimiento.service';
+import { BusService } from '../../../services/bus.service';
 
 //ANGULAR MATERIAL
 import { MatButtonModule } from '@angular/material/button';
@@ -147,6 +149,7 @@ export class ReservaFormComponent {
   tipo_huespedes: TipoHuespedModel[] = [];
   huespedes: HuespedModel[] = [];
   canal_reservas: CanalReservaModel[] = [];
+  busesDisponibles: BusModel[] = [];
   reserva: ReservaModel = new ReservaModel();
   balance: any; //Variable signal cargado desde constructor  
 
@@ -217,6 +220,7 @@ export class ReservaFormComponent {
     private permisoService: PermisoService,
     private categoriaService: CategoriaService,
     private transaccionPagoService: MovimientoService,
+    private busService: BusService,
     private cdr: ChangeDetectorRef
   ) {
     // Asignación de datos desde el objeto 'data'
@@ -309,7 +313,8 @@ export class ReservaFormComponent {
       if (this.isFullDay()) {
         this.reserva.fecha_fin = this.reserva.fecha_ini;
       }
-      this.reserva.is_transporte = (Number(this.reserva.is_transporte) === 1 || this.reserva.is_transporte === true) ? 1 : 0;
+      this.reserva.bus_id = this.reserva.bus_id ? Number(this.reserva.bus_id) : null;
+      this.cargarDisponibilidadBuses();
       this.calcularTotal();
 
       if (this.is_externo && (!this.reserva.id || this.reserva.id <= 0) && !this.reserva.forma_pago_id && this.forma_pagos && this.forma_pagos.length > 0) {
@@ -479,18 +484,127 @@ export class ReservaFormComponent {
     return this.isFullDay() || this.isCamping();
   }
 
-  isConTransporte(): boolean {
-    return Number(this.reserva?.is_transporte) === 1 || this.reserva?.is_transporte === true;
+  getHabitacionesSelect(): HabitacionModel[] {
+    if (!this.habitaciones || this.habitaciones.length === 0) return [];
+    if (this.isFullDay()) {
+      return this.habitaciones.filter(h => this.isFullDay(h));
+    }
+    if (this.isCamping()) {
+      return this.habitaciones.filter(h => this.isCamping(h));
+    }
+    return this.habitaciones.filter(h => !this.isFullDay(h) && !this.isCamping(h));
   }
 
-  onTransporteChange(checked: boolean): void {
-    if (this.isDisabled) return;
-    this.reserva.is_transporte = checked ? 1 : 0;
+  cargarDisponibilidadBuses(): void {
+    const fechaStr = this.reserva?.fecha_ini
+      ? moment(this.reserva.fecha_ini).format('YYYY-MM-DD')
+      : moment().format('YYYY-MM-DD');
+    const excluirId = (this.reserva?.id && Number(this.reserva.id) > 0) ? Number(this.reserva.id) : null;
+
+    this.busService.disponibilidad(fechaStr, excluirId).subscribe({
+      next: (buses) => {
+        this.busesDisponibles = Array.isArray(buses) ? buses : [];
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.busesDisponibles = [];
+      }
+    });
   }
 
-  toggleTransporte(): void {
-    if (this.isDisabled) return;
-    this.reserva.is_transporte = this.isConTransporte() ? 0 : 1;
+  onFechaIniBusChange(): void {
+    if (this.isFullDay()) {
+      this.reserva.fecha_fin = this.reserva.fecha_ini;
+    }
+    this.cargarDisponibilidadBuses();
+  }
+
+  getTotalPasajerosReserva(): number {
+    const cantAdulto = Number(this.reserva?.cantidad_adulto) || 0;
+    const cantNinio = Number(this.reserva?.cantidad_ninio) || 0;
+    const total = cantAdulto + cantNinio;
+    return total > 0 ? total : 1;
+  }
+
+  getDisponiblesBus(bus: BusModel): number {
+    if (!bus) return 0;
+    if (bus.disponibles !== undefined && bus.disponibles !== null) {
+      return Number(bus.disponibles);
+    }
+    return Number(bus.cantidad) || 0;
+  }
+
+  getDisponiblesValidacionBus(bus: BusModel): number {
+    if (!bus) return 0;
+    if (bus.disponibles_edicion !== undefined && bus.disponibles_edicion !== null) {
+      return Number(bus.disponibles_edicion);
+    }
+    return this.getDisponiblesBus(bus);
+  }
+
+  getFechaBusFormato(): string {
+    return this.reserva?.fecha_ini ? moment(this.reserva.fecha_ini).format('DD/MM/YYYY') : '';
+  }
+
+  getBusSeleccionado(): BusModel | undefined {
+    if (!this.reserva?.bus_id) return undefined;
+    return this.busesDisponibles.find(b => Number(b.id) === Number(this.reserva.bus_id));
+  }
+
+  isBusOptionDisabled(bus: BusModel): boolean {
+    if (!bus) return true;
+    if (this.reserva?.bus_id && Number(this.reserva.bus_id) === Number(bus.id)) {
+      return false;
+    }
+    return this.getDisponiblesValidacionBus(bus) < this.getTotalPasajerosReserva();
+  }
+
+  excedeCapacidadBusSeleccionado(): boolean {
+    const bus = this.getBusSeleccionado();
+    if (!bus) return false;
+    return this.getTotalPasajerosReserva() > this.getDisponiblesValidacionBus(bus);
+  }
+
+  onBusChange(busId: number | null): void {
+    if (!busId) {
+      this.reserva.bus_id = null;
+      return;
+    }
+    if (!this.validarCapacidadBusSeleccionado()) {
+      setTimeout(() => {
+        this.reserva.bus_id = null;
+        this.cdr.detectChanges();
+      });
+    }
+  }
+
+  validarCapacidadBusSeleccionado(): boolean {
+    if (!this.reserva?.bus_id) {
+      return true;
+    }
+    const bus = this.getBusSeleccionado();
+    if (!bus) {
+      return true;
+    }
+    const disponibles = this.getDisponiblesValidacionBus(bus);
+    const pasajeros = this.getTotalPasajerosReserva();
+    if (disponibles <= 0) {
+      const fechaFmt = this.getFechaBusFormato();
+      this.alertService.show(
+        `El ${bus.descripcion} ya está lleno para el ${fechaFmt}.`,
+        { duration: 6000, type: 'warning' }
+      );
+      return false;
+    }
+    if (pasajeros > disponibles) {
+      const fechaFmt = this.getFechaBusFormato();
+      this.alertService.show(
+        `El ${bus.descripcion} no tiene capacidad suficiente para el ${fechaFmt}. Disponibles: ${disponibles}, Solicitados: ${pasajeros}.`,
+        { duration: 6000, type: 'warning' }
+      );
+      return false;
+    }
+    return true;
   }
 
   getLabelHabitacion(): string {
@@ -846,6 +960,9 @@ export class ReservaFormComponent {
       if (!this.validarDisponibilidadHabitacionesSeleccionadas()) {
         return;
       }
+      if (!this.validarCapacidadBusSeleccionado()) {
+        return;
+      }
       this.botonGuardarDirectiva.deshabilitarFormBoton();
       if (this.reserva.id > 0) {
         this.modificarReserva();
@@ -882,7 +999,7 @@ export class ReservaFormComponent {
       cantidad_ninio: cantNinio,
       precio_unit_ninio: precioNinio,
       cantidad_huesped: (cantAdulto + cantNinio) > 0 ? (cantAdulto + cantNinio) : 1,
-      is_transporte: this.isConTransporte() ? 1 : 0,
+      bus_id: this.reserva.bus_id ? Number(this.reserva.bus_id) : null,
       transacciones: this.reserva.transacciones || [],
       anticipo: montoPago,
       detalle_anticipo: montoPago > 0 ? (this.reserva.detalle_anticipo || '') : '',
@@ -919,6 +1036,7 @@ export class ReservaFormComponent {
           this.comprobanteNombre = this.reserva.comprobante_pago || '';
           this.comprobanteFile = null;
           this.eliminarComprobanteFlag = false;
+          this.cargarDisponibilidadBuses();
           this.normalizarPreciosReserva();
           this.calcularTotal();
           if (this.is_externo) {
@@ -935,6 +1053,7 @@ export class ReservaFormComponent {
           }
           this.reserva.fecha_ini = moment(this.reserva.fecha_ini).format("YYYY-MM-DD");
           this.reserva.fecha_fin = moment(this.reserva.fecha_fin).format("YYYY-MM-DD");
+          this.cargarDisponibilidadBuses();
 
           if (this.reserva.grupo_id || this.reserva.is_grupal) {
             this.tipo_reserva = 'grupal';
@@ -1094,7 +1213,7 @@ export class ReservaFormComponent {
       cantidad_ninio: cantNinio,
       precio_unit_ninio: precioNinio,
       cantidad_huesped: (cantAdulto + cantNinio) > 0 ? (cantAdulto + cantNinio) : 1,
-      is_transporte: this.isConTransporte() ? 1 : 0,
+      bus_id: this.reserva.bus_id ? Number(this.reserva.bus_id) : null,
       transacciones: this.reserva.transacciones || [],
       pago_id: this.pagoRegistradoInfo?.id || null,
       forma_pago_id: formaPagoEditada,
@@ -1137,6 +1256,7 @@ export class ReservaFormComponent {
           this.comprobanteNombre = this.reserva.comprobante_pago || '';
           this.comprobanteFile = null;
           this.eliminarComprobanteFlag = false;
+          this.cargarDisponibilidadBuses();
           this.normalizarPreciosReserva();
           this.calcularTotal();
           if (this.is_externo) {
@@ -1153,6 +1273,7 @@ export class ReservaFormComponent {
           }
           this.reserva.fecha_ini = moment(this.reserva.fecha_ini).format("YYYY-MM-DD");
           this.reserva.fecha_fin = moment(this.reserva.fecha_fin).format("YYYY-MM-DD");
+          this.cargarDisponibilidadBuses();
 
           if (this.reserva.grupo_id || this.reserva.is_grupal) {
             this.tipo_reserva = 'grupal';

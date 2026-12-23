@@ -1,7 +1,6 @@
-import { Component, AfterViewInit, ViewChild, inject, signal, effect } from '@angular/core';
+import { Component, AfterViewInit, ViewChild, inject, signal, computed, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
 import { Router } from '@angular/router';
 import moment from 'moment';
 
@@ -56,20 +55,46 @@ import { PdfViewerComponent } from '../../../shared/views/pdf-viewer/pdf-viewer'
 })
 export class ReporteAlimentoComponent implements AfterViewInit {
   reporteAlimento = signal<ReporteAlimentoModel[]>([]);
+  textoFiltro = signal<string>('');
   resumen = signal<ReporteAlimentoResumen>({
     total_reservas: 0,
+    total_habitaciones: 0,
     total_adultos: 0,
     total_ninios: 0,
-    total_incluidos: 0,
-    total_extras: 0,
-    gran_total_alimentos: 0
+    total_personas: 0
+  });
+
+  totalesVisibles = computed<ReporteAlimentoResumen>(() => {
+    const q = this.textoFiltro().trim().toLowerCase();
+    const lista = this.reporteAlimento();
+    if (!q) {
+      return this.resumen();
+    }
+    const filtrados = lista.filter(d => this.matchesFilter(d, q));
+    let adultos = 0;
+    let ninios = 0;
+    let personas = 0;
+    let habitaciones = 0;
+    for (const r of filtrados) {
+      adultos += Number(r.cantidad_adulto || 0);
+      ninios += Number(r.cantidad_ninio || 0);
+      personas += Number(r.cantidad_personas ?? r.total_alimentos ?? 0);
+      habitaciones += Number(r.cantidad_habitaciones || 1);
+    }
+    return {
+      total_reservas: filtrados.length,
+      total_habitaciones: habitaciones,
+      total_adultos: adultos,
+      total_ninios: ninios,
+      total_personas: personas
+    };
   });
 
   habitaciones: HabitacionModel[] = [];
-  fecha_ini: Date = new Date();
-  fecha_fin: Date = new Date();
+  fecha: Date = new Date();
+  tipo_servicio: any = null;
   habitacion_id: any = null;
-  filtroActivo: 'hoy' | 'manana' | 'semana' | 'personalizado' = 'hoy';
+  filtroActivo: 'hoy' | 'manana' | 'personalizado' = 'hoy';
 
   dialogRef: any;
   pdf_base64: String = '';
@@ -78,16 +103,14 @@ export class ReporteAlimentoComponent implements AfterViewInit {
   displayedColumns: string[] = [
     'nro_reserva',
     'habitacion',
+    'tipo_servicio',
     'cliente',
     'fecha_ingreso',
     'fecha_salida',
+    'estado',
     'cantidad_adulto',
     'cantidad_ninio',
-    'alimentos_incluidos',
-    'alimentos_extras',
-    'total_alimentos',
-    'notas',
-    'estado'
+    'cantidad_personas'
   ];
 
   dataSource = new MatTableDataSource<ReporteAlimentoModel>([]);
@@ -109,11 +132,18 @@ export class ReporteAlimentoComponent implements AfterViewInit {
     effect(() => {
       this.dataSource = new MatTableDataSource<ReporteAlimentoModel>(this.reporteAlimento());
       this.dataSource.paginator = this.paginator;
-      this.dataSource.filterPredicate = (data: ReporteAlimentoModel, filter: string) => {
-        const str = `${data.nro_reserva} ${data.correlativo} ${data.cliente} ${data.habitacion} ${data.notas} ${data.estado} ${data.nro_documento}`.toLowerCase();
-        return str.includes(filter);
-      };
+      this.dataSource.filterPredicate = (data: ReporteAlimentoModel, filter: string) =>
+        this.matchesFilter(data, filter);
+      const q = this.textoFiltro().trim().toLowerCase();
+      if (q) {
+        this.dataSource.filter = q;
+      }
     });
+  }
+
+  private matchesFilter(data: ReporteAlimentoModel, filter: string): boolean {
+    const str = `${data.nro_reserva} ${data.correlativo} ${data.habitacion} ${data.tipo_servicio} ${data.cliente} ${data.grupo_nombre || ''} ${data.estado} ${data.nro_documento || ''}`.toLowerCase();
+    return str.includes(filter);
   }
 
   ngAfterViewInit() {
@@ -128,73 +158,115 @@ export class ReporteAlimentoComponent implements AfterViewInit {
     });
   }
 
-  setFiltro(tipo: 'hoy' | 'manana' | 'semana') {
-    this.filtroActivo = tipo;
-    const hoy = moment().startOf('day');
+  private clasificarTipoHabitacion(hab: HabitacionModel): 'HABITACION' | 'FULL_DAY' | 'CAMPING' {
+    const tipo = (hab.tipo_habitacion || '').toUpperCase();
+    const desc = (hab.descripcion || '').toUpperCase();
+    if (tipo.includes('FULL') || desc.includes('FULL')) return 'FULL_DAY';
+    if (tipo.includes('CAMP') || desc.includes('CAMP')) return 'CAMPING';
+    return 'HABITACION';
+  }
 
+  get habitacionesFiltradas(): HabitacionModel[] {
+    if (!this.tipo_servicio) {
+      return this.habitaciones;
+    }
+    return this.habitaciones.filter(h => this.clasificarTipoHabitacion(h) === this.tipo_servicio);
+  }
+
+  getHabitacionOptionLabel(hab: HabitacionModel): string {
+    const tipo = this.clasificarTipoHabitacion(hab);
+    if (tipo === 'CAMPING') {
+      return hab.nro_habitacion ? `Camping #${hab.nro_habitacion}` : hab.descripcion;
+    }
+    if (tipo === 'FULL_DAY') {
+      return hab.nro_habitacion ? `Full Day #${hab.nro_habitacion}` : hab.descripcion;
+    }
+    return hab.nro_habitacion ? `Hab. ${hab.nro_habitacion} - ${hab.descripcion}` : hab.descripcion;
+  }
+
+  onTipoServicioChange() {
+    if (this.habitacion_id && this.tipo_servicio) {
+      const habSel = this.habitaciones.find(h => Number(h.id) === Number(this.habitacion_id));
+      if (habSel && this.clasificarTipoHabitacion(habSel) !== this.tipo_servicio) {
+        this.habitacion_id = null;
+      }
+    }
+    this.cargarDatos();
+  }
+
+  setFiltro(tipo: 'hoy' | 'manana') {
+    this.filtroActivo = tipo;
     if (tipo === 'hoy') {
-      this.fecha_ini = hoy.toDate();
-      this.fecha_fin = hoy.toDate();
+      this.fecha = moment().startOf('day').toDate();
     } else if (tipo === 'manana') {
-      const manana = moment().add(1, 'day').startOf('day');
-      this.fecha_ini = manana.toDate();
-      this.fecha_fin = manana.toDate();
-    } else if (tipo === 'semana') {
-      this.fecha_ini = moment().startOf('week').toDate();
-      this.fecha_fin = moment().endOf('week').toDate();
+      this.fecha = moment().add(1, 'day').startOf('day').toDate();
     }
 
     this.cargarDatos();
   }
 
-  onRangoChange() {
-    this.filtroActivo = 'personalizado';
+  onFechaChange() {
+    const fechaSel = moment(this.fecha).startOf('day');
+    const hoy = moment().startOf('day');
+    const manana = moment().add(1, 'day').startOf('day');
+
+    if (fechaSel.isSame(hoy, 'day')) {
+      this.filtroActivo = 'hoy';
+    } else if (fechaSel.isSame(manana, 'day')) {
+      this.filtroActivo = 'manana';
+    } else {
+      this.filtroActivo = 'personalizado';
+    }
+
     this.cargarDatos();
   }
 
   cargarDatos() {
-    const fechaIniStr = moment(this.fecha_ini).format('YYYY-MM-DD');
-    const fechaFinStr = moment(this.fecha_fin).format('YYYY-MM-DD');
+    const fechaStr = moment(this.fecha).format('YYYY-MM-DD');
 
-    this.reporteService.list_alimento(fechaIniStr, fechaFinStr, this.habitacion_id).subscribe({
+    this.reporteService.list_alimento(fechaStr, fechaStr, this.habitacion_id, this.tipo_servicio).subscribe({
       next: (res) => {
         if (res && res.dato) {
           const data: ReporteAlimentoResponse = JSON.parse(res.dato);
           this.reporteAlimento.set(data.reservas || []);
           this.resumen.set(data.resumen || {
             total_reservas: 0,
+            total_habitaciones: 0,
             total_adultos: 0,
             total_ninios: 0,
-            total_incluidos: 0,
-            total_extras: 0,
-            gran_total_alimentos: 0
+            total_personas: 0
           });
         } else {
           this.reporteAlimento.set([]);
           this.resumen.set({
             total_reservas: 0,
+            total_habitaciones: 0,
             total_adultos: 0,
             total_ninios: 0,
-            total_incluidos: 0,
-            total_extras: 0,
-            gran_total_alimentos: 0
+            total_personas: 0
           });
         }
       },
       error: () => {
         this.reporteAlimento.set([]);
+        this.resumen.set({
+          total_reservas: 0,
+          total_habitaciones: 0,
+          total_adultos: 0,
+          total_ninios: 0,
+          total_personas: 0
+        });
       }
     });
   }
 
   mostrarVisorPdf(enterAnimationDuration: string, exitAnimationDuration: string) {
-    const fechaIniStr = moment(this.fecha_ini).format('YYYY-MM-DD');
-    const fechaFinStr = moment(this.fecha_fin).format('YYYY-MM-DD');
+    const fechaStr = moment(this.fecha).format('YYYY-MM-DD');
 
-    this.reporteService.exportar_list_alimento(fechaIniStr, fechaFinStr, this.habitacion_id).subscribe({
+    this.reporteService.exportar_list_alimento(fechaStr, fechaStr, this.habitacion_id, this.tipo_servicio).subscribe({
       next: (res: any) => {
         this.pdf_base64 = res;
-        this.titulo_documento = 'Servicio de Alimentos';
+        this.titulo_documento = 'Reporte de Alimentos';
         this.dialogRef = this.dialog.open(PdfViewerComponent, {
           width: '80vw',
           maxWidth: '95vw',
@@ -209,12 +281,11 @@ export class ReporteAlimentoComponent implements AfterViewInit {
   }
 
   exportarExcel() {
-    const fechaIniStr = moment(this.fecha_ini).format('YYYY-MM-DD');
-    const fechaFinStr = moment(this.fecha_fin).format('YYYY-MM-DD');
+    const fechaStr = moment(this.fecha).format('YYYY-MM-DD');
 
-    this.reporteService.exportar_alimento_excel(fechaIniStr, fechaFinStr, this.habitacion_id).subscribe({
+    this.reporteService.exportar_alimento_excel(fechaStr, fechaStr, this.habitacion_id, this.tipo_servicio).subscribe({
       next: (res) => {
-        const nombreArchivo = `servicio_alimentos_${fechaIniStr}_al_${fechaFinStr}.xlsx`;
+        const nombreArchivo = `reporte_alimentos_${fechaStr}.xlsx`;
         const byteCharacters = atob(res);
         const byteNumbers = new Array(byteCharacters.length);
         for (let i = 0; i < byteCharacters.length; i++) {
@@ -236,13 +307,15 @@ export class ReporteAlimentoComponent implements AfterViewInit {
   }
 
   busqueda(textoBusqueda: string) {
-    this.dataSource.filter = (textoBusqueda || '').trim().toLowerCase();
+    const q = (textoBusqueda || '').trim().toLowerCase();
+    this.textoFiltro.set(q);
+    this.dataSource.filter = q;
   }
 
   getEstadoClass(estado: string): string {
     const est = (estado || '').toLowerCase();
     if (est.includes('confir') || est.includes('reserv')) return 'badge-confirmada';
-    if (est.includes('check') || est.includes('ingres') || est.includes('hosped')) return 'badge-checkin';
+    if (est.includes('check in') || est.includes('checkin') || est.includes('ingres') || est.includes('hosped')) return 'badge-checkin';
     if (est.includes('salid') || est.includes('out')) return 'badge-checkout';
     return 'badge-default';
   }

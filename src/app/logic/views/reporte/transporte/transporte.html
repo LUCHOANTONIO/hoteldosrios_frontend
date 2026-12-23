@@ -1,47 +1,63 @@
 <mat-card class="my-1 report-card" appearance="outlined">
 
-  <!-- CABECERA PRINCIPAL UNIFORME -->
-  <div class="report-header bg-light d-flex justify-content-between align-items-center flex-wrap py-2 px-3">
-    <div class="d-flex align-items-center gap-3 my-1">
-      <button type="button" class="btn-back-timeline" (click)="volverCalendario()" matTooltip="Volver al calendario">
-        <span class="back-icon-circle">
-          <mat-icon>arrow_back</mat-icon>
-        </span>
-        <span class="back-text">Volver al calendario</span>
-      </button>
+  <!-- CABECERA Y FILTROS EN UNA SOLA LÍNEA -->
+  <div class="report-header bg-light d-flex align-items-center flex-wrap flex-xl-nowrap gap-2 py-2 px-3">
+    <button type="button" class="btn-back-timeline flex-shrink-0" (click)="volverCalendario()" matTooltip="Volver al calendario">
+      <span class="back-icon-circle">
+        <mat-icon>arrow_back</mat-icon>
+      </span>
+      <span class="back-text">Volver</span>
+    </button>
 
-      <div class="header-divider"></div>
+    <div class="header-divider flex-shrink-0"></div>
 
-      <div class="report-title-group d-flex align-items-center gap-2">
-        <div class="title-icon-badge">
-          <mat-icon>directions_bus</mat-icon>
-        </div>
-        <h2 class="report-main-title m-0">SERVICIO DE TRANSPORTE</h2>
+    <div class="report-title-group d-flex align-items-center gap-2 flex-shrink-0">
+      <div class="title-icon-badge">
+        <mat-icon>directions_bus</mat-icon>
       </div>
+      <h2 class="report-main-title m-0 text-nowrap">SERVICIO DE TRANSPORTE</h2>
     </div>
 
-    <!-- FILTROS RÁPIDOS (Hoy, Mañana, Esta Semana) -->
-    <div class="quick-filters d-flex gap-2 my-1">
-      <button mat-button class="pill-btn" [class.active]="filtroActivo === 'hoy'" (click)="setFiltro('hoy')">
-        <mat-icon class="me-1">today</mat-icon> Hoy
-      </button>
-      <button mat-button class="pill-btn" [class.active]="filtroActivo === 'manana'" (click)="setFiltro('manana')">
-        <mat-icon class="me-1">event</mat-icon> Mañana
-      </button>
-      <button mat-button class="pill-btn" [class.active]="filtroActivo === 'semana'" (click)="setFiltro('semana')">
-        <mat-icon class="me-1">date_range</mat-icon> Esta Semana
+    <div class="inline-filters d-flex align-items-center gap-2 flex-grow-1 flex-wrap flex-lg-nowrap">
+      <mat-form-field class="filter-field filter-fecha flex-shrink-0" subscriptSizing="dynamic">
+        <mat-label>Fecha</mat-label>
+        <input matInput [matDatepicker]="picker_fecha" [(ngModel)]="fecha" (dateChange)="cargarDatos()" required>
+        <mat-datepicker-toggle matIconSuffix [for]="picker_fecha"></mat-datepicker-toggle>
+        <mat-datepicker #picker_fecha></mat-datepicker>
+      </mat-form-field>
+
+      <mat-form-field class="filter-field filter-servicio flex-shrink-0" subscriptSizing="dynamic">
+        <mat-label>Tipo Servicio</mat-label>
+        <mat-select [(ngModel)]="tipo_servicio" (selectionChange)="cargarDatos()">
+          <mat-option [value]="null">Todo</mat-option>
+          <mat-option value="HABITACION">Habitación</mat-option>
+          <mat-option value="FULL_DAY">Full Day</mat-option>
+          <mat-option value="CAMPING">Camping</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field class="filter-field filter-busqueda flex-grow-1" subscriptSizing="dynamic">
+        <mat-label>Buscar bus, pasajero, DNI o reserva...</mat-label>
+        <input matInput type="search" placeholder="" (keydown.enter)="busqueda(txtBusqueda.value)" #txtBusqueda
+          (keyup)="busqueda(txtBusqueda.value)">
+        <button mat-icon-button matSuffix class="text-info" (click)="busqueda(txtBusqueda.value)">
+          <mat-icon>search</mat-icon>
+        </button>
+      </mat-form-field>
+
+      <button mat-button (click)="cargarDatos()" class="bg-primary rounded-button text-white btn-filtrar flex-shrink-0 px-3">
+        Filtrar
       </button>
     </div>
 
-    <!-- BOTONES EXPORTAR PDF Y EXCEL -->
-    <div class="d-flex gap-2 my-1">
+    <div class="d-flex gap-1 flex-shrink-0">
       <button mat-button (click)="mostrarVisorPdf('0ms', '0ms')"
-        class="bg-danger rounded-button text-white px-3" matTooltip="Exportar a PDF">
+        class="bg-danger rounded-button text-white px-2" matTooltip="Exportar a PDF">
         <mat-icon class="me-1">picture_as_pdf</mat-icon> Pdf
       </button>
 
       <button mat-button (click)="exportarExcel()"
-        class="bg-success rounded-button text-white px-3" matTooltip="Exportar a Excel">
+        class="bg-success rounded-button text-white px-2" matTooltip="Exportar a Excel">
         <mat-icon class="me-1">description</mat-icon> Excel
       </button>
     </div>
@@ -49,153 +65,190 @@
 
   <mat-divider></mat-divider>
 
-  <!-- BARRA DE FILTROS EN REJILLA RESPONSIVA -->
-  <div class="filter-bar bg-white px-3 py-2">
-    <div class="row g-2 align-items-center">
-      <div class="col-6 col-sm-6 col-md-2">
-        <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
-          <mat-label>Desde</mat-label>
-          <input matInput [matDatepicker]="picker_ini" [(ngModel)]="fecha_ini" (dateChange)="onRangoChange()" required>
-          <mat-datepicker-toggle matIconSuffix [for]="picker_ini"></mat-datepicker-toggle>
-          <mat-datepicker #picker_ini></mat-datepicker>
-        </mat-form-field>
-      </div>
-
-      <div class="col-6 col-sm-6 col-md-2">
-        <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
-          <mat-label>Hasta</mat-label>
-          <input matInput [matDatepicker]="picker_fin" [(ngModel)]="fecha_fin" (dateChange)="onRangoChange()" required>
-          <mat-datepicker-toggle matIconSuffix [for]="picker_fin"></mat-datepicker-toggle>
-          <mat-datepicker #picker_fin></mat-datepicker>
-        </mat-form-field>
-      </div>
-
-      <div class="col-12 col-sm-6 col-md-2">
-        <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
-          <mat-label>Tipo Servicio</mat-label>
-          <mat-select [(ngModel)]="tipo_servicio">
-            <mat-option [value]="null">Todo</mat-option>
-            <mat-option value="HABITACION">Habitación</mat-option>
-            <mat-option value="FULL_DAY">Full Day</mat-option>
-            <mat-option value="CAMPING">Camping</mat-option>
-          </mat-select>
-        </mat-form-field>
-      </div>
-
-      <div class="col-12 col-sm-6 col-md-5">
-        <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
-          <mat-label>Filtrar por cliente, DNI, reserva o tipo servicio</mat-label>
-          <input matInput type="search" placeholder="" (keydown.enter)="busqueda(txtBusqueda.value)" #txtBusqueda
-            (keyup)="busqueda(txtBusqueda.value)">
-          <button mat-icon-button matSuffix class="text-info" (click)="busqueda(txtBusqueda.value)">
-            <mat-icon>search</mat-icon>
-          </button>
-        </mat-form-field>
-      </div>
-
-      <div class="col-12 col-md-1">
-        <button mat-button (click)="cargarDatos()" class="bg-primary rounded-button text-white w-100 btn-filtrar">
-          Filtrar
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <mat-divider></mat-divider>
-
-  <!-- TABLA DE DETALLE -->
+  <!-- TABLA PRINCIPAL: 1 FILA POR BUS CON DESPLEGABLE DE PASAJEROS -->
   <mat-card-content class="bg-white p-0">
     <div class="mat-elevation-z8">
       <div class="table-responsive">
-        <table mat-table [dataSource]="dataSource" class="tabla-transporte">
+        <table mat-table [dataSource]="dataSource" multiTemplateDataRows class="tabla-transporte">
 
           <!-- Fila sin datos -->
           <tr *matNoDataRow>
-            <td [attr.colspan]="displayedColumns.length" class="text-center py-4" style="font-size:16px;">
-              No hay reservas con transporte para el rango seleccionado
+            <td [attr.colspan]="displayedColumns.length" class="text-center py-4 text-muted" style="font-size:15px;">
+              No se encontraron buses o reservas con transporte para los filtros seleccionados
             </td>
           </tr>
 
-          <!-- Nro. Reserva -->
-          <ng-container matColumnDef="nro_reserva">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 9%;">Nro. Reserva</th>
-            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
-              {{ x.nro_reserva || x.correlativo }}
+          <!-- Botón desplegar pasajeros -->
+          <ng-container matColumnDef="expand">
+            <th mat-header-cell *matHeaderCellDef class="col-expand text-center"></th>
+            <td mat-cell *matCellDef="let b" class="col-expand text-center">
+              @if (b.cantidad_reservas > 0) {
+              <button type="button" class="btn-row-expand" [class.expanded]="isExpanded(b)"
+                (click)="toggleExpand(b, $event)"
+                [matTooltip]="isExpanded(b) ? 'Ocultar pasajeros' : 'Ver pasajeros'">
+                <mat-icon>expand_more</mat-icon>
+              </button>
+              } @else {
+              <span class="expand-placeholder" matTooltip="Sin pasajeros asignados">—</span>
+              }
             </td>
-            <td mat-footer-cell *matFooterCellDef></td>
+            <td mat-footer-cell *matFooterCellDef class="col-expand"></td>
           </ng-container>
 
           <!-- Fecha -->
           <ng-container matColumnDef="fecha">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 12%;">Fecha</th>
-            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
-              {{ x.fecha }}
+            <th mat-header-cell *matHeaderCellDef class="col-fecha text-center">Fecha</th>
+            <td mat-cell *matCellDef="let b" class="col-fecha text-center text-nowrap text-secondary fw-semibold">
+              {{ b.fecha }}
             </td>
-            <td mat-footer-cell *matFooterCellDef></td>
+            <td mat-footer-cell *matFooterCellDef class="col-fecha"></td>
           </ng-container>
 
-          <!-- Tipo Servicio -->
-          <ng-container matColumnDef="tipo_servicio">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 13%;">Tipo Servicio</th>
-            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
-              {{ x.tipo_servicio }}
+          <!-- Bus + Estado Cupo -->
+          <ng-container matColumnDef="bus_descripcion">
+            <th mat-header-cell *matHeaderCellDef class="col-bus">Unidad / Bus</th>
+            <td mat-cell *matCellDef="let b" class="col-bus">
+              <div class="d-flex align-items-center gap-2">
+                <mat-icon class="bus-row-icon">directions_bus</mat-icon>
+                <span class="fw-bold text-dark">{{ b.bus_descripcion }}</span>
+                <span class="cupo-status-pill" [ngClass]="getEstadoCupoClass(b.estado_cupo)">
+                  {{ b.estado_cupo }}
+                </span>
+              </div>
             </td>
-            <td mat-footer-cell *matFooterCellDef></td>
+            <td mat-footer-cell *matFooterCellDef class="col-bus text-end fw-bold text-uppercase footer-label">
+              TOTAL FLOTA ({{ resumen().total_buses }} {{ resumen().total_buses === 1 ? 'bus' : 'buses' }}):
+            </td>
           </ng-container>
 
-          <!-- Nombre del Cliente -->
-          <ng-container matColumnDef="cliente">
-            <th mat-header-cell *matHeaderCellDef style="width: 24%;">Nombre del Cliente</th>
-            <td mat-cell *matCellDef="let x">
-              {{ x.cliente }}
+          <!-- Ocupados (Cantidad Pasajeros) -->
+          <ng-container matColumnDef="cantidad_ocupados">
+            <th mat-header-cell *matHeaderCellDef class="col-num text-center">Ocupados</th>
+            <td mat-cell *matCellDef="let b" class="col-num text-center fw-bold text-primary">
+              {{ b.cantidad_ocupados }}
             </td>
-            <td mat-footer-cell *matFooterCellDef></td>
+            <td mat-footer-cell *matFooterCellDef class="col-num text-center fw-bold text-primary">
+              {{ resumen().total_personas }}
+            </td>
           </ng-container>
 
-          <!-- DNI -->
-          <ng-container matColumnDef="nro_documento">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 12%;">DNI</th>
-            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
-              {{ x.nro_documento || '-' }}
+          <!-- Capacidad -->
+          <ng-container matColumnDef="capacidad">
+            <th mat-header-cell *matHeaderCellDef class="col-num text-center">Capacidad</th>
+            <td mat-cell *matCellDef="let b" class="col-num text-center fw-semibold text-secondary">
+              {{ b.capacidad }}
             </td>
-            <td mat-footer-cell *matFooterCellDef class="text-end fw-bold">TOTAL:</td>
+            <td mat-footer-cell *matFooterCellDef class="col-num text-center fw-bold text-secondary">
+              {{ resumen().total_capacidad }}
+            </td>
           </ng-container>
 
-          <!-- Cantidad Adultos -->
-          <ng-container matColumnDef="cantidad_adulto">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 10%;">Cant. Adultos</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
-              {{ x.cantidad_adulto }}
+          <!-- Disponible (Capacidad - Ocupados) -->
+          <ng-container matColumnDef="disponible">
+            <th mat-header-cell *matHeaderCellDef class="col-num text-center">Disponible</th>
+            <td mat-cell *matCellDef="let b" class="col-num text-center fw-bold"
+              [class.text-success]="b.disponible > 0"
+              [class.text-danger]="b.disponible <= 0">
+              {{ b.disponible }}
             </td>
-            <td mat-footer-cell *matFooterCellDef class="text-center fw-bold">{{ resumen().total_adultos }}</td>
+            <td mat-footer-cell *matFooterCellDef class="col-num text-center fw-bold"
+              [class.text-success]="resumen().total_disponible > 0"
+              [class.text-danger]="resumen().total_disponible <= 0">
+              {{ resumen().total_disponible }}
+            </td>
           </ng-container>
 
-          <!-- Cantidad Niños -->
-          <ng-container matColumnDef="cantidad_ninio">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 10%;">Cant. Niños</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
-              {{ x.cantidad_ninio }}
+          <!-- % Ocupación con barra de progreso -->
+          <ng-container matColumnDef="porcentaje_ocupacion">
+            <th mat-header-cell *matHeaderCellDef class="col-pct text-center">% Ocupación</th>
+            <td mat-cell *matCellDef="let b" class="col-pct">
+              <div class="ocupacion-cell">
+                <div class="ocupacion-bar-track">
+                  <div class="ocupacion-bar-fill"
+                    [ngClass]="getBarClass(b.porcentaje_ocupacion)"
+                    [style.width.%]="b.porcentaje_ocupacion > 100 ? 100 : b.porcentaje_ocupacion">
+                  </div>
+                </div>
+                <span class="ocupacion-pct">{{ b.porcentaje_ocupacion | number:'1.0-1' }}%</span>
+              </div>
             </td>
-            <td mat-footer-cell *matFooterCellDef class="text-center fw-bold">{{ resumen().total_ninios }}</td>
+            <td mat-footer-cell *matFooterCellDef class="col-pct text-center fw-bold">
+              {{ resumen().porcentaje_ocupacion | number:'1.0-1' }}%
+            </td>
           </ng-container>
 
-          <!-- Total (Adultos + Niños) -->
-          <ng-container matColumnDef="cantidad_personas">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 10%;">Total</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
-              {{ x.cantidad_personas }}
+          <!-- FILA DESPLEGABLE: MANIFIESTO DE PASAJEROS DEL BUS -->
+          <ng-container matColumnDef="expandedDetail">
+            <td mat-cell *matCellDef="let b" [attr.colspan]="displayedColumns.length" class="p-0 border-0">
+              @if (isExpanded(b)) {
+              <div class="manifest-wrapper">
+                <div class="table-responsive">
+                  <table class="manifest-subtable">
+                    <thead>
+                      <tr>
+                        <th class="text-center" style="width: 8%;">Nro. Res.</th>
+                        <th style="width: 24%;">Pasajero Titular / Grupo</th>
+                        <th class="text-center" style="width: 11%;">DNI</th>
+                        <th class="text-center" style="width: 11%;">Teléfono</th>
+                        <th class="text-center" style="width: 11%;">Servicio</th>
+                        <th class="text-center" style="width: 13%;">Hab. / Espacio</th>
+                        <th class="text-center" style="width: 8%;">Estado</th>
+                        <th class="text-center" style="width: 5%;">Adultos</th>
+                        <th class="text-center" style="width: 4%;">Niños</th>
+                        <th class="text-center" style="width: 5%;">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (p of getPasajerosFiltrados(b); track p.reserva_id) {
+                      <tr>
+                        <td class="text-center fw-semibold text-secondary">#{{ p.nro_reserva }}</td>
+                        <td>
+                          <div class="fw-semibold text-dark">{{ p.cliente }}</div>
+                          @if (p.is_grupal) {
+                          <div class="d-flex align-items-center gap-1 mt-1">
+                            <span class="grupal-tag">Grupal</span>
+                            @if (p.grupo_nombre) {
+                            <span class="text-muted small">{{ p.grupo_nombre }}</span>
+                            }
+                          </div>
+                          }
+                        </td>
+                        <td class="text-center text-nowrap text-secondary">{{ p.nro_documento || '—' }}</td>
+                        <td class="text-center text-nowrap text-secondary">{{ p.telefono || '—' }}</td>
+                        <td class="text-center">
+                          <span class="srv-pill" [ngClass]="getServicioBadgeClass(p.tipo_key)">{{ p.tipo_servicio }}</span>
+                        </td>
+                        <td class="text-center text-secondary fw-semibold">{{ p.habitacion }}</td>
+                        <td class="text-center">
+                          <span class="est-pill" [ngClass]="getEstadoReservaClass(p.estado)">{{ p.estado }}</span>
+                        </td>
+                        <td class="text-center">{{ p.cantidad_adulto }}</td>
+                        <td class="text-center">{{ p.cantidad_ninio }}</td>
+                        <td class="text-center fw-bold text-primary">{{ p.cantidad_personas }}</td>
+                      </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              }
             </td>
-            <td mat-footer-cell *matFooterCellDef class="text-center fw-bold">{{ resumen().total_personas }}</td>
           </ng-container>
 
           <tr mat-header-row *matHeaderRowDef="displayedColumns" class="bg-dark text-white"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns;" id="fila{{ row.reserva_id }}"></tr>
-          <tr mat-footer-row *matFooterRowDef="displayedColumns" [hidden]="reporteTransporte().length === 0" class="tabla-footer-row"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns;"
+              class="bus-main-row"
+              [class.clickable-bus-row]="row.cantidad_reservas > 0"
+              [class.is-expanded]="isExpanded(row)"
+              (click)="toggleExpand(row)">
+          </tr>
+          <tr mat-row *matRowDef="let row; columns: ['expandedDetail']" class="manifest-detail-row"></tr>
+          <tr mat-footer-row *matFooterRowDef="displayedColumns" [hidden]="busesReporte().length === 0" class="tabla-footer-row"></tr>
 
         </table>
       </div>
       <mat-divider></mat-divider>
-      <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="25" showFirstLastButtons
+      <mat-paginator [pageSizeOptions]="[10, 25, 50]" [pageSize]="25" showFirstLastButtons
         class="bg-light"></mat-paginator>
     </div>
   </mat-card-content>

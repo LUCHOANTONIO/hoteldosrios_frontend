@@ -40,7 +40,9 @@ export class ReservaModel {
     tiene_mensaje: boolean = false;
     notas_texto?: string = "";
     is_externo: number = 0;
-    is_transporte: number | boolean = 0;
+    bus_id: number | null = null;
+    bus_descripcion?: string = "";
+    reserva_bus_id?: number | null = null;
     comprobante_pago?: string | null = null;
     comprobante_pago_base64?: string | null = null;
     usuario_alta_id: number | null = null;

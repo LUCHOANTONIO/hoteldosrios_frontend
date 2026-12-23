@@ -5,7 +5,12 @@ import { Router } from '@angular/router';
 import moment from 'moment';
 
 // MODELS
-import { ReporteTransporteModel, ReporteTransporteResumen, ReporteTransporteResponse } from '../../../models/reporte_transporte.model';
+import {
+  ReporteTransporteModel,
+  ReporteTransporteBusRow,
+  ReporteTransporteResumen,
+  ReporteTransporteResponse
+} from '../../../models/reporte_transporte.model';
 
 // SERVICES
 import { ReporteService } from '../../../services/reporte.service';
@@ -52,35 +57,38 @@ import { PdfViewerComponent } from '../../../shared/views/pdf-viewer/pdf-viewer'
   providers: [{ provide: MatPaginatorIntl, useClass: SpanishPaginatorIntl }],
 })
 export class ReporteTransporteComponent implements AfterViewInit {
-  reporteTransporte = signal<ReporteTransporteModel[]>([]);
+  busesReporte = signal<ReporteTransporteBusRow[]>([]);
   resumen = signal<ReporteTransporteResumen>({
+    total_buses: 0,
     total_reservas: 0,
     total_adultos: 0,
     total_ninios: 0,
-    total_personas: 0
+    total_personas: 0,
+    total_capacidad: 0,
+    total_disponible: 0,
+    porcentaje_ocupacion: 0
   });
 
-  fecha_ini: Date = new Date();
-  fecha_fin: Date = new Date();
+  fecha: Date = new Date();
   tipo_servicio: any = null;
-  filtroActivo: 'hoy' | 'manana' | 'semana' | 'personalizado' = 'hoy';
+  textoFiltroActual: string = '';
+  expandedKeys = new Set<string>();
 
   dialogRef: any;
   pdf_base64: String = '';
   titulo_documento: string = '';
 
   displayedColumns: string[] = [
-    'nro_reserva',
+    'expand',
     'fecha',
-    'tipo_servicio',
-    'cliente',
-    'nro_documento',
-    'cantidad_adulto',
-    'cantidad_ninio',
-    'cantidad_personas'
+    'bus_descripcion',
+    'cantidad_ocupados',
+    'capacidad',
+    'disponible',
+    'porcentaje_ocupacion'
   ];
 
-  dataSource = new MatTableDataSource<ReporteTransporteModel>([]);
+  dataSource = new MatTableDataSource<ReporteTransporteBusRow>([]);
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   readonly dialog = inject(MatDialog);
   readonly router = inject(Router);
@@ -93,12 +101,21 @@ export class ReporteTransporteComponent implements AfterViewInit {
     this.cargarDatos();
 
     effect(() => {
-      this.dataSource = new MatTableDataSource<ReporteTransporteModel>(this.reporteTransporte());
+      this.dataSource = new MatTableDataSource<ReporteTransporteBusRow>(this.busesReporte());
       this.dataSource.paginator = this.paginator;
-      this.dataSource.filterPredicate = (data: ReporteTransporteModel, filter: string) => {
-        const str = `${data.nro_reserva} ${data.correlativo} ${data.fecha} ${data.tipo_servicio} ${data.cliente} ${data.nro_documento} ${data.cantidad_personas}`.toLowerCase();
-        return str.includes(filter);
+      this.dataSource.filterPredicate = (row: ReporteTransporteBusRow, filter: string) => {
+        const busStr = `${row.fecha} ${row.bus_descripcion} ${row.estado_cupo}`.toLowerCase();
+        if (busStr.includes(filter)) {
+          return true;
+        }
+        return (row.pasajeros || []).some(p => {
+          const pStr = `${p.nro_reserva} ${p.correlativo} ${p.cliente} ${p.grupo_nombre} ${p.nro_documento} ${p.telefono} ${p.tipo_servicio} ${p.habitacion}`.toLowerCase();
+          return pStr.includes(filter);
+        });
       };
+      if (this.textoFiltroActual) {
+        this.dataSource.filter = this.textoFiltroActual;
+      }
     });
   }
 
@@ -106,65 +123,111 @@ export class ReporteTransporteComponent implements AfterViewInit {
     this.dataSource.paginator = this.paginator;
   }
 
-  setFiltro(tipo: 'hoy' | 'manana' | 'semana') {
-    this.filtroActivo = tipo;
-    const hoy = moment().startOf('day');
-
-    if (tipo === 'hoy') {
-      this.fecha_ini = hoy.toDate();
-      this.fecha_fin = hoy.toDate();
-    } else if (tipo === 'manana') {
-      const manana = moment().add(1, 'day').startOf('day');
-      this.fecha_ini = manana.toDate();
-      this.fecha_fin = manana.toDate();
-    } else if (tipo === 'semana') {
-      this.fecha_ini = moment().startOf('week').toDate();
-      this.fecha_fin = moment().endOf('week').toDate();
-    }
-
-    this.cargarDatos();
-  }
-
-  onRangoChange() {
-    this.filtroActivo = 'personalizado';
-  }
-
   cargarDatos() {
-    const fechaIniStr = moment(this.fecha_ini).format('YYYY-MM-DD');
-    const fechaFinStr = moment(this.fecha_fin).format('YYYY-MM-DD');
+    const fechaStr = moment(this.fecha).format('YYYY-MM-DD');
 
-    this.reporteService.list_transporte(fechaIniStr, fechaFinStr, this.tipo_servicio).subscribe({
+    this.reporteService.list_transporte(fechaStr, fechaStr, this.tipo_servicio).subscribe({
       next: (res) => {
+        this.expandedKeys.clear();
         if (res && res.dato) {
           const data: ReporteTransporteResponse = JSON.parse(res.dato);
-          this.reporteTransporte.set(data.reservas || []);
+          const buses = data.buses || [];
+          this.busesReporte.set(buses);
           this.resumen.set(data.resumen || {
+            total_buses: 0,
             total_reservas: 0,
             total_adultos: 0,
             total_ninios: 0,
-            total_personas: 0
+            total_personas: 0,
+            total_capacidad: 0,
+            total_disponible: 0,
+            porcentaje_ocupacion: 0
           });
         } else {
-          this.reporteTransporte.set([]);
+          this.busesReporte.set([]);
           this.resumen.set({
+            total_buses: 0,
             total_reservas: 0,
             total_adultos: 0,
             total_ninios: 0,
-            total_personas: 0
+            total_personas: 0,
+            total_capacidad: 0,
+            total_disponible: 0,
+            porcentaje_ocupacion: 0
           });
         }
       },
       error: () => {
-        this.reporteTransporte.set([]);
+        this.busesReporte.set([]);
       }
     });
   }
 
-  mostrarVisorPdf(enterAnimationDuration: string, exitAnimationDuration: string) {
-    const fechaIniStr = moment(this.fecha_ini).format('YYYY-MM-DD');
-    const fechaFinStr = moment(this.fecha_fin).format('YYYY-MM-DD');
+  toggleExpand(row: ReporteTransporteBusRow, event?: Event) {
+    if (event) {
+      event.stopPropagation();
+    }
+    if (!row || !row.pasajeros || row.pasajeros.length === 0) {
+      return;
+    }
+    if (this.expandedKeys.has(row.row_key)) {
+      this.expandedKeys.delete(row.row_key);
+    } else {
+      this.expandedKeys.add(row.row_key);
+    }
+  }
 
-    this.reporteService.exportar_list_transporte(fechaIniStr, fechaFinStr, this.tipo_servicio).subscribe({
+  isExpanded(row: ReporteTransporteBusRow): boolean {
+    return !!row && this.expandedKeys.has(row.row_key);
+  }
+
+  getPasajerosFiltrados(row: ReporteTransporteBusRow): ReporteTransporteModel[] {
+    if (!row || !row.pasajeros) return [];
+    const term = this.textoFiltroActual;
+    if (!term) return row.pasajeros;
+
+    const busMatchesDirectly = `${row.fecha} ${row.bus_descripcion}`.toLowerCase().includes(term);
+    if (busMatchesDirectly) {
+      return row.pasajeros;
+    }
+    return row.pasajeros.filter(p => {
+      const pStr = `${p.nro_reserva} ${p.correlativo} ${p.cliente} ${p.grupo_nombre} ${p.nro_documento} ${p.telefono} ${p.tipo_servicio} ${p.habitacion}`.toLowerCase();
+      return pStr.includes(term);
+    });
+  }
+
+  getEstadoCupoClass(estado: string): string {
+    const st = (estado || '').toUpperCase();
+    if (st === 'LLENO') return 'cupo-lleno';
+    if (st.includes('ALTA')) return 'cupo-alta';
+    if (st.includes('DISPONIBILIDAD')) return 'cupo-disponible';
+    return 'cupo-libre';
+  }
+
+  getBarClass(porcentaje: number): string {
+    if (porcentaje >= 100) return 'bar-danger';
+    if (porcentaje >= 75) return 'bar-warning';
+    if (porcentaje > 0) return 'bar-primary';
+    return 'bar-empty';
+  }
+
+  getServicioBadgeClass(tipoKey: string): string {
+    if (tipoKey === 'FULL_DAY') return 'srv-fullday';
+    if (tipoKey === 'CAMPING') return 'srv-camping';
+    return 'srv-habitacion';
+  }
+
+  getEstadoReservaClass(estado: string): string {
+    const st = (estado || '').toLowerCase();
+    if (st.includes('check in') || st.includes('checkin')) return 'est-checkin';
+    if (st.includes('check out') || st.includes('checkout')) return 'est-checkout';
+    return 'est-reserva';
+  }
+
+  mostrarVisorPdf(enterAnimationDuration: string, exitAnimationDuration: string) {
+    const fechaStr = moment(this.fecha).format('YYYY-MM-DD');
+
+    this.reporteService.exportar_list_transporte(fechaStr, fechaStr, this.tipo_servicio).subscribe({
       next: (res: any) => {
         this.pdf_base64 = res;
         this.titulo_documento = 'Reporte de Transporte';
@@ -182,12 +245,11 @@ export class ReporteTransporteComponent implements AfterViewInit {
   }
 
   exportarExcel() {
-    const fechaIniStr = moment(this.fecha_ini).format('YYYY-MM-DD');
-    const fechaFinStr = moment(this.fecha_fin).format('YYYY-MM-DD');
+    const fechaStr = moment(this.fecha).format('YYYY-MM-DD');
 
-    this.reporteService.exportar_transporte_excel(fechaIniStr, fechaFinStr, this.tipo_servicio).subscribe({
+    this.reporteService.exportar_transporte_excel(fechaStr, fechaStr, this.tipo_servicio).subscribe({
       next: (res) => {
-        const nombreArchivo = `reporte_transporte_${fechaIniStr}_al_${fechaFinStr}.xlsx`;
+        const nombreArchivo = `reporte_transporte_${fechaStr}.xlsx`;
         const byteCharacters = atob(res);
         const byteNumbers = new Array(byteCharacters.length);
         for (let i = 0; i < byteCharacters.length; i++) {
@@ -209,6 +271,20 @@ export class ReporteTransporteComponent implements AfterViewInit {
   }
 
   busqueda(textoBusqueda: string) {
-    this.dataSource.filter = (textoBusqueda || '').trim().toLowerCase();
+    const term = (textoBusqueda || '').trim().toLowerCase();
+    this.textoFiltroActual = term;
+    this.dataSource.filter = term;
+
+    if (term) {
+      (this.busesReporte() || []).forEach(row => {
+        const matchPassenger = (row.pasajeros || []).some(p => {
+          const pStr = `${p.nro_reserva} ${p.correlativo} ${p.cliente} ${p.grupo_nombre} ${p.nro_documento} ${p.telefono} ${p.tipo_servicio} ${p.habitacion}`.toLowerCase();
+          return pStr.includes(term);
+        });
+        if (matchPassenger) {
+          this.expandedKeys.add(row.row_key);
+        }
+      });
+    }
   }
 }

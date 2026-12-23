@@ -11,6 +11,7 @@ import { CuentaComponent } from './views/cuenta/cuenta';
 import { FormaPagoComponent } from './views/forma_pago/forma_pago';
 import { CategoriaComponent } from './views/categoria/categoria';
 import { CanalReservaComponent } from './views/canal_reserva/canal_reserva';
+import { BusComponent } from './views/bus/bus';
 import { ReporteHuespedComponent } from './views/reporte/huesped/huesped';
 import { ReporteProductoComponent } from './views/reporte/producto/producto';
 import { ReporteIngresoComponent } from './views/reporte/ingreso/ingreso';
@@ -52,6 +53,7 @@ export const LOGIC_ROUTES: Routes = [
     { path: 'forma_pagos', component: FormaPagoComponent, canActivate: [authGuard] },
     { path: 'categorias', component: CategoriaComponent, canActivate: [authGuard] },
     { path: 'canal_reservas', component: CanalReservaComponent, canActivate: [authGuard] },
+    { path: 'buses', component: BusComponent, canActivate: [authGuard] },
     { path: 'dashboard', component: DashboardComponent, canActivate: [authGuard] },
     { path: 'checkout', component: ReservaCheckOutComponent, canActivate: [authGuard] },
     { path: 'ingresos', component: IngresoComponent, canActivate: [authGuard] },

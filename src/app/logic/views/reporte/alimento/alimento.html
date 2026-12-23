@@ -16,20 +16,17 @@
         <div class="title-icon-badge">
           <mat-icon>restaurant</mat-icon>
         </div>
-        <h2 class="report-main-title m-0">SERVICIO DE ALIMENTOS</h2>
+        <h2 class="report-main-title m-0">REPORTE DE ALIMENTOS</h2>
       </div>
     </div>
 
-    <!-- FILTROS RÁPIDOS (Hoy, Mañana, Esta Semana) -->
+    <!-- FILTROS RÁPIDOS (Hoy, Mañana) -->
     <div class="quick-filters d-flex gap-2 my-1">
       <button mat-button class="pill-btn" [class.active]="filtroActivo === 'hoy'" (click)="setFiltro('hoy')">
         <mat-icon class="me-1">today</mat-icon> Hoy
       </button>
       <button mat-button class="pill-btn" [class.active]="filtroActivo === 'manana'" (click)="setFiltro('manana')">
         <mat-icon class="me-1">event</mat-icon> Mañana
-      </button>
-      <button mat-button class="pill-btn" [class.active]="filtroActivo === 'semana'" (click)="setFiltro('semana')">
-        <mat-icon class="me-1">date_range</mat-icon> Esta Semana
       </button>
     </div>
 
@@ -52,41 +49,44 @@
   <!-- BARRA DE FILTROS EN REJILLA RESPONSIVA -->
   <div class="filter-bar bg-white px-3 py-2">
     <div class="row g-2 align-items-center">
-      <div class="col-6 col-sm-6 col-md-2">
-        <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
-          <mat-label>Desde</mat-label>
-          <input matInput [matDatepicker]="picker_ini" [(ngModel)]="fecha_ini" (dateChange)="onRangoChange()" required>
-          <mat-datepicker-toggle matIconSuffix [for]="picker_ini"></mat-datepicker-toggle>
-          <mat-datepicker #picker_ini></mat-datepicker>
-        </mat-form-field>
-      </div>
-
-      <div class="col-6 col-sm-6 col-md-2">
-        <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
-          <mat-label>Hasta</mat-label>
-          <input matInput [matDatepicker]="picker_fin" [(ngModel)]="fecha_fin" (dateChange)="onRangoChange()" required>
-          <mat-datepicker-toggle matIconSuffix [for]="picker_fin"></mat-datepicker-toggle>
-          <mat-datepicker #picker_fin></mat-datepicker>
-        </mat-form-field>
-      </div>
-
       <div class="col-12 col-sm-6 col-md-2">
         <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
-          <mat-label>Habitación</mat-label>
+          <mat-label>Fecha</mat-label>
+          <input matInput [matDatepicker]="picker_fecha" [(ngModel)]="fecha" (dateChange)="onFechaChange()" required>
+          <mat-datepicker-toggle matIconSuffix [for]="picker_fecha"></mat-datepicker-toggle>
+          <mat-datepicker #picker_fecha></mat-datepicker>
+        </mat-form-field>
+      </div>
+
+      <div class="col-6 col-sm-6 col-md-2">
+        <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
+          <mat-label>Tipo Servicio</mat-label>
+          <mat-select [(ngModel)]="tipo_servicio" (selectionChange)="onTipoServicioChange()">
+            <mat-option [value]="null">Todo</mat-option>
+            <mat-option value="HABITACION">Habitación</mat-option>
+            <mat-option value="FULL_DAY">Full Day</mat-option>
+            <mat-option value="CAMPING">Camping</mat-option>
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div class="col-6 col-sm-6 col-md-3">
+        <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
+          <mat-label>Habitación / Espacio</mat-label>
           <mat-select [(ngModel)]="habitacion_id" (selectionChange)="cargarDatos()">
             <mat-option [value]="null">Todo</mat-option>
-            @for (hab of habitaciones; track hab.id) {
+            @for (hab of habitacionesFiltradas; track hab.id) {
               <mat-option [value]="hab.id">
-                {{ hab.nro_habitacion ? 'Hab. ' + hab.nro_habitacion + ' - ' : '' }}{{ hab.descripcion }}
+                {{ getHabitacionOptionLabel(hab) }}
               </mat-option>
             }
           </mat-select>
         </mat-form-field>
       </div>
 
-      <div class="col-12 col-sm-6 col-md-5">
+      <div class="col-9 col-sm-9 col-md-4">
         <mat-form-field class="filter-field w-100" subscriptSizing="dynamic">
-          <mat-label>Filtrar por cliente, habitación o notas</mat-label>
+          <mat-label>Buscar habitación, huésped o reserva</mat-label>
           <input matInput type="search" placeholder="" (keydown.enter)="busqueda(txtBusqueda.value)" #txtBusqueda
             (keyup)="busqueda(txtBusqueda.value)">
           <button mat-icon-button matSuffix class="text-info" (click)="busqueda(txtBusqueda.value)">
@@ -95,7 +95,7 @@
         </mat-form-field>
       </div>
 
-      <div class="col-12 col-md-1">
+      <div class="col-3 col-sm-3 col-md-1">
         <button mat-button (click)="cargarDatos()" class="bg-primary rounded-button text-white w-100 btn-filtrar">
           Filtrar
         </button>
@@ -105,7 +105,40 @@
 
   <mat-divider></mat-divider>
 
-  <!-- TABLA DE DETALLE -->
+  <!-- RESUMEN PRÁCTICO DE CANTIDADES EXACTAS PARA COCINA (DESAYUNO / ALMUERZO / CENA) -->
+  <div class="kpi-container bg-light px-3 py-2">
+    <div class="row g-2">
+      <div class="col-6 col-md-3">
+        <div class="kpi-card kpi-reservas">
+          <div class="kpi-value">{{ totalesVisibles().total_reservas }}</div>
+          <div class="kpi-label">Reservas / Grupos ({{ totalesVisibles().total_habitaciones }} hab./esp.)</div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="kpi-card kpi-adultos">
+          <div class="kpi-value">{{ totalesVisibles().total_adultos }}</div>
+          <div class="kpi-label">Total Adultos</div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="kpi-card kpi-ninios">
+          <div class="kpi-value">{{ totalesVisibles().total_ninios }}</div>
+          <div class="kpi-label">Total Niños</div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="kpi-card kpi-total">
+          <div class="kpi-value kpi-total-val">{{ totalesVisibles().total_personas }}</div>
+          <div class="kpi-label kpi-total-lbl">Total Huéspedes (Adultos + Niños)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABLA DE DETALLE POR HABITACIÓN / GRUPO -->
   <mat-card-content class="bg-white p-0">
     <div class="mat-elevation-z8">
       <div class="table-responsive">
@@ -114,43 +147,61 @@
           <!-- Fila sin datos -->
           <tr *matNoDataRow>
             <td [attr.colspan]="displayedColumns.length" class="text-center py-4" style="font-size:16px;">
-              No hay datos disponibles para el rango seleccionado
+              No hay huéspedes registrados para el rango seleccionado
             </td>
           </tr>
 
           <!-- Nro. Reserva -->
           <ng-container matColumnDef="nro_reserva">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 6%;">Nro. Reserva</th>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 8%;">Nro. Reserva</th>
             <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
               {{ x.nro_reserva || x.correlativo }}
             </td>
+            <td mat-footer-cell *matFooterCellDef></td>
           </ng-container>
 
-          <!-- Habitación -->
+          <!-- Habitación / Espacio -->
           <ng-container matColumnDef="habitacion">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 8%;">Habitación</th>
-            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
-              {{ x.habitacion }}{{ x.is_full_day ? ' (Full Day)' : '' }}
-            </td>
-          </ng-container>
-
-          <!-- Cliente -->
-          <ng-container matColumnDef="cliente">
-            <th mat-header-cell *matHeaderCellDef style="width: 16%;">Cliente</th>
-            <td mat-cell *matCellDef="let x">
-              {{ x.cliente }}
-              @if (x.telefono) {
-                <div class="text-muted small">{{ x.telefono }}</div>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 17%;">Habitación / Espacio</th>
+            <td mat-cell *matCellDef="let x" class="text-center">
+              <span class="badge-habitacion">{{ x.habitacion }}</span>
+              @if (x.is_grupal) {
+                <span class="badge-grupal ms-1" [matTooltip]="'Reserva grupal (' + x.cantidad_habitaciones + ' hab./espacios) — personas contadas una sola vez'">
+                  Grupal
+                </span>
               }
             </td>
+            <td mat-footer-cell *matFooterCellDef></td>
           </ng-container>
 
-          <!-- Entrada -->
+          <!-- Tipo Servicio -->
+          <ng-container matColumnDef="tipo_servicio">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 11%;">Tipo Servicio</th>
+            <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
+              {{ x.tipo_servicio }}
+            </td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+
+          <!-- Huésped / Grupo -->
+          <ng-container matColumnDef="cliente">
+            <th mat-header-cell *matHeaderCellDef style="width: 22%;">Huésped / Grupo</th>
+            <td mat-cell *matCellDef="let x">
+              <div class="fw-semibold">{{ x.cliente }}</div>
+              @if (x.grupo_nombre) {
+                <div class="grupo-subtext">{{ x.grupo_nombre }}</div>
+              }
+            </td>
+            <td mat-footer-cell *matFooterCellDef></td>
+          </ng-container>
+
+          <!-- Ingreso -->
           <ng-container matColumnDef="fecha_ingreso">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 11%;">Entrada</th>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 11%;">Ingreso</th>
             <td mat-cell *matCellDef="let x" class="text-center small text-nowrap">
               {{ x.fecha_ini_fmt }}
             </td>
+            <td mat-footer-cell *matFooterCellDef></td>
           </ng-container>
 
           <!-- Salida -->
@@ -159,68 +210,46 @@
             <td mat-cell *matCellDef="let x" class="text-center small text-nowrap">
               {{ x.fecha_fin_fmt }}
             </td>
-          </ng-container>
-
-          <!-- Adultos -->
-          <ng-container matColumnDef="cantidad_adulto">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 6%;">Adultos</th>
-            <td mat-cell *matCellDef="let x" class="text-center">{{ x.cantidad_adulto }}</td>
-          </ng-container>
-
-          <!-- Niños -->
-          <ng-container matColumnDef="cantidad_ninio">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 6%;">Niños</th>
-            <td mat-cell *matCellDef="let x" class="text-center">{{ x.cantidad_ninio }}</td>
-          </ng-container>
-
-          <!-- Alm. Incluidos -->
-          <ng-container matColumnDef="alimentos_incluidos">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 8%;">Alim. Incluidos</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
-              {{ x.alimentos_incluidos ?? x.almuerzos_incluidos }}
-            </td>
-          </ng-container>
-
-          <!-- Alm. Extras -->
-          <ng-container matColumnDef="alimentos_extras">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 7%;">Alim. Extras</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
-              @if ((x.alimentos_extras ?? x.almuerzos_extras) > 0) {
-                <span [matTooltip]="x.detalle_extras">
-                  +{{ x.alimentos_extras ?? x.almuerzos_extras }}
-                </span>
-              } @else {
-                <span>-</span>
-              }
-            </td>
-          </ng-container>
-
-          <!-- Total Alimentos -->
-          <ng-container matColumnDef="total_alimentos">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 7%;">Total Alim.</th>
-            <td mat-cell *matCellDef="let x" class="text-center">
-              {{ x.total_alimentos ?? x.total_almuerzos }}
-            </td>
-          </ng-container>
-
-          <!-- Notas / Cocina -->
-          <ng-container matColumnDef="notas">
-            <th mat-header-cell *matHeaderCellDef style="width: 8%;">Notas / Cocina</th>
-            <td mat-cell *matCellDef="let x">
-              {{ x.notas || '-' }}
-            </td>
+            <td mat-footer-cell *matFooterCellDef></td>
           </ng-container>
 
           <!-- Estado -->
           <ng-container matColumnDef="estado">
-            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 6%;">Estado</th>
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 8%;">Estado</th>
             <td mat-cell *matCellDef="let x" class="text-center text-nowrap">
-              {{ x.estado }}
+              <span class="status-badge" [ngClass]="getEstadoClass(x.estado)">{{ x.estado }}</span>
+            </td>
+            <td mat-footer-cell *matFooterCellDef class="text-end fw-bold">TOTAL:</td>
+          </ng-container>
+
+          <!-- Adultos -->
+          <ng-container matColumnDef="cantidad_adulto">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 7%;">Adultos</th>
+            <td mat-cell *matCellDef="let x" class="text-center fw-semibold">{{ x.cantidad_adulto }}</td>
+            <td mat-footer-cell *matFooterCellDef class="text-center fw-bold">{{ totalesVisibles().total_adultos }}</td>
+          </ng-container>
+
+          <!-- Niños -->
+          <ng-container matColumnDef="cantidad_ninio">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 7%;">Niños</th>
+            <td mat-cell *matCellDef="let x" class="text-center fw-semibold">{{ x.cantidad_ninio }}</td>
+            <td mat-footer-cell *matFooterCellDef class="text-center fw-bold">{{ totalesVisibles().total_ninios }}</td>
+          </ng-container>
+
+          <!-- Total Personas (Adultos + Niños) -->
+          <ng-container matColumnDef="cantidad_personas">
+            <th mat-header-cell *matHeaderCellDef class="text-center" style="width: 8%;">Total</th>
+            <td mat-cell *matCellDef="let x" class="text-center">
+              <span class="badge-total-alimento">{{ x.cantidad_personas }}</span>
+            </td>
+            <td mat-footer-cell *matFooterCellDef class="text-center fw-bold total-footer-val">
+              {{ totalesVisibles().total_personas }}
             </td>
           </ng-container>
 
           <tr mat-header-row *matHeaderRowDef="displayedColumns" class="bg-dark text-white"></tr>
           <tr mat-row *matRowDef="let row; columns: displayedColumns;" id="fila{{ row.reserva_id }}"></tr>
+          <tr mat-footer-row *matFooterRowDef="displayedColumns" [hidden]="totalesVisibles().total_reservas === 0" class="tabla-footer-row"></tr>
 
         </table>
       </div>
