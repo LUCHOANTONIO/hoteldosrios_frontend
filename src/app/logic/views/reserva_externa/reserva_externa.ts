@@ -106,6 +106,7 @@ export class ReservaExternaComponent implements OnInit {
   buscando: boolean = false;
 
   // Filter Dates
+  fechaMinima: Date = moment().startOf('day').toDate();
   fechaLlegada: Date = new Date();
   fechaSalida: Date = new Date();
 
@@ -123,6 +124,9 @@ export class ReservaExternaComponent implements OnInit {
   tipoHuespedes: TipoHuespedModel[] = [];
   motivos: MotivoModel[] = [];
   cotizacionesSignal = signal<CotizacionModel[]>([]);
+
+  // Filtro por categoría en Disponibles
+  filtroCategoria: 'TODOS' | 'HABITACION' | 'FULL_DAY' | 'CAMPING' = 'TODOS';
 
   // Habitaciones Disponibles agrupadas por categoría
   habitacionesDisponibles: HabitacionDisponibleCard[] = [];
@@ -309,17 +313,37 @@ export class ReservaExternaComponent implements OnInit {
   }
 
   onFechaLlegadaChange(): void {
+    const hoy = moment().startOf('day');
+    if (this.fechaLlegada && moment(this.fechaLlegada).startOf('day').isBefore(hoy)) {
+      this.fechaLlegada = hoy.toDate();
+    }
     if (this.fechaLlegada && this.fechaSalida && moment(this.fechaLlegada).isAfter(moment(this.fechaSalida))) {
       this.fechaSalida = new Date(this.fechaLlegada);
     }
+    this.buscarDisponibilidad();
+  }
+
+  onFechaSalidaChange(): void {
+    const minimo = this.fechaLlegada ? moment(this.fechaLlegada).startOf('day') : moment().startOf('day');
+    if (this.fechaSalida && moment(this.fechaSalida).startOf('day').isBefore(minimo)) {
+      this.fechaSalida = minimo.toDate();
+    }
+    this.buscarDisponibilidad();
   }
 
   buscarDisponibilidad(): void {
+    const hoy = moment().startOf('day');
     const fIni = moment(this.fechaLlegada).startOf('day');
     const fFin = moment(this.fechaSalida).startOf('day');
 
     if (!fIni.isValid() || !fFin.isValid()) {
       this.alertService.show("Seleccione fechas válidas de estadía", { duration: 3000, type: 'warning' });
+      return;
+    }
+
+    if (fIni.isBefore(hoy)) {
+      this.fechaLlegada = hoy.toDate();
+      this.alertService.show("No se permiten reservas en fechas anteriores a la actual", { duration: 3000, type: 'warning' });
       return;
     }
 
@@ -420,11 +444,24 @@ export class ReservaExternaComponent implements OnInit {
     this.habitacionesFullDay = fullDay;
     this.habitacionesCamping = camping;
 
-    this.habitacionesFiltradas = [
-      ...this.habitacionesHotel,
-      ...this.habitacionesFullDay,
-      ...this.habitacionesCamping
-    ];
+    if (this.filtroCategoria === 'HABITACION') {
+      this.habitacionesFiltradas = [...this.habitacionesHotel];
+    } else if (this.filtroCategoria === 'FULL_DAY') {
+      this.habitacionesFiltradas = [...this.habitacionesFullDay];
+    } else if (this.filtroCategoria === 'CAMPING') {
+      this.habitacionesFiltradas = [...this.habitacionesCamping];
+    } else {
+      this.habitacionesFiltradas = [
+        ...this.habitacionesHotel,
+        ...this.habitacionesFullDay,
+        ...this.habitacionesCamping
+      ];
+    }
+  }
+
+  cambiarFiltroCategoria(categoria: 'TODOS' | 'HABITACION' | 'FULL_DAY' | 'CAMPING'): void {
+    this.filtroCategoria = categoria;
+    this.aplicarFiltros();
   }
 
   formatearNombreTipo(hab: HabitacionDisponibleCard): string {
