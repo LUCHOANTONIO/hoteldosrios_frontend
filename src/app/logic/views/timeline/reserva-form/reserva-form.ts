@@ -1774,14 +1774,24 @@ export class ReservaFormComponent {
     return this.puedeModificarPago() ? item.monto : item.saldoPrevio;
   }
 
+  private getMontoInicialSeleccionItem(item: { monto: number; pagadoPrevio: number; saldoPrevio: number }): number {
+    if (this.puedeModificarPago()) {
+      return item.pagadoPrevio > 0 ? item.pagadoPrevio : item.saldoPrevio;
+    }
+    return item.saldoPrevio;
+  }
+
   private inicializarDatosPagoParaEdicion(): void {
     // Al entrar en modo Modificar, los checkboxes inician desmarcados
-    // para que el usuario marque nuevamente lo que desea modificar.
+    // para que el usuario marque nuevamente lo que desea modificar,
+    // pero se recupera la forma de pago con la que se registró el pago.
     this.selectedPagoKeys = [];
     this.pagoSeleccionManual = false;
     this.pagoModificadoEnEdicion = false;
     this.reserva.anticipo = null as any;
-    this.reserva.forma_pago_id = null as any;
+    this.reserva.forma_pago_id = this.pagoRegistradoInfo?.forma_pago_id
+      ? Number(this.pagoRegistradoInfo.forma_pago_id)
+      : null as any;
     this.reserva.detalle_anticipo = '';
   }
 
@@ -1840,7 +1850,9 @@ export class ReservaFormComponent {
     if (restante > 0 && this.selectedPagoKeys.length > 0) {
       for (const it of rawItems) {
         if (restante <= 0) break;
-        const cap = modoEditarPago ? it.monto : it.saldoPrevio;
+        const cap = modoEditarPago
+          ? (this.pagoSeleccionManual ? this.getMontoInicialSeleccionItem(it) : it.monto)
+          : it.saldoPrevio;
         if (this.selectedPagoKeys.includes(it.key) && cap > 0) {
           const cub = this.redondearMoneda(Math.min(restante, cap));
           cubiertoMap.set(it.key, cub);
@@ -1865,8 +1877,11 @@ export class ReservaFormComponent {
 
     return rawItems.map(it => {
       const cubiertoActual = cubiertoMap.get(it.key) || 0;
+      const estaEnEdicion = modoEditarPago && (
+        !this.pagoSeleccionManual || this.selectedPagoKeys.includes(it.key)
+      );
       const pagadoMostrar = modoEditarPago
-        ? cubiertoActual
+        ? (estaEnEdicion ? cubiertoActual : it.pagadoPrevio)
         : this.redondearMoneda(it.pagadoPrevio + cubiertoActual);
       const saldoMostrar = this.redondearMoneda(Math.max(0, it.monto - pagadoMostrar));
       return {
@@ -1982,8 +1997,8 @@ export class ReservaFormComponent {
 
   toggleSeleccionTodosPago(checked: boolean): void {
     if (this.isDisabled) return;
-    this.activarEdicionPago();
     if (checked) {
+      this.activarEdicionPago();
       const pendientes = this.buildRawResumenItems().filter(it => it.monto > 0 && this.getCapacidadPagoItem(it) > 0);
       this.selectedPagoKeys = pendientes.map(it => it.key);
       this.pagoSeleccionManual = true;
@@ -1991,6 +2006,7 @@ export class ReservaFormComponent {
     } else {
       this.selectedPagoKeys = [];
       this.pagoSeleccionManual = false;
+      this.pagoModificadoEnEdicion = false;
       this.reserva.anticipo = null as any;
       this.reserva.detalle_anticipo = '';
     }
@@ -2005,10 +2021,11 @@ export class ReservaFormComponent {
       this.reserva.anticipo = null as any;
       this.reserva.detalle_anticipo = '';
       this.pagoSeleccionManual = false;
+      this.pagoModificadoEnEdicion = false;
       return;
     }
 
-    const totalSel = this.redondearMoneda(seleccionados.reduce((acc, it) => acc + this.getCapacidadPagoItem(it), 0));
+    const totalSel = this.redondearMoneda(seleccionados.reduce((acc, it) => acc + this.getMontoInicialSeleccionItem(it), 0));
     this.reserva.anticipo = totalSel;
 
     if (seleccionados.length === 1) {
@@ -2059,6 +2076,7 @@ export class ReservaFormComponent {
     if (valorActual === null || valorActual === undefined || valorActual === '') {
       this.selectedPagoKeys = [];
       this.reserva.detalle_anticipo = '';
+      this.pagoModificadoEnEdicion = false;
       return;
     }
 
@@ -2563,10 +2581,11 @@ export class ReservaFormComponent {
       const pagosOrdenados = [...pagos].sort((a: any, b: any) => Number(a.id) - Number(b.id));
       const primerPago = pagosOrdenados[0] || null;
       const totalPagado = pagosOrdenados.reduce((sum: number, p: any) => sum + (Number(p.monto) || 0), 0);
-      const fpDesc = primerPago ? (primerPago.forma_pago || this.forma_pagos.find(f => f.id === primerPago.forma_pago_id)?.descripcion || '') : '';
+      const fpId = primerPago?.forma_pago_id ? Number(primerPago.forma_pago_id) : null;
+      const fpDesc = primerPago ? (primerPago.forma_pago || this.forma_pagos.find(f => Number(f.id) === fpId)?.descripcion || '') : '';
       this.pagoRegistradoInfo = {
         id: primerPago?.id || null,
-        forma_pago_id: primerPago?.forma_pago_id || null,
+        forma_pago_id: fpId,
         forma_pago_desc: fpDesc,
         detalle: primerPago?.detalle || '',
         monto: Number(totalPagado.toFixed(2))
