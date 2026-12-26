@@ -16,7 +16,7 @@ import { PreventEnterSelectDirective } from '../../../../base/shared/directives/
 import { BotonGuardarDirective } from '../../../../base/shared/directives/boton-guardar.directive';
 
 //ANGULAR
-import { Component, effect, Input, OnInit, ViewChild } from '@angular/core';
+import { Component, ChangeDetectorRef, effect, Input, OnInit, ViewChild } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule, NgForm} from '@angular/forms';
 
@@ -108,7 +108,8 @@ export class PagoFormComponent implements OnInit {
     private balanceService: BalanceService,
     private transaccionPagoService: MovimientoService,    
     private comunicacionService: ComunicacionService,
-    private permisoService:PermisoService      
+    private permisoService:PermisoService,
+    private cdr: ChangeDetectorRef
   ) {
      this.balance = this.balanceService.balance; 
      
@@ -118,6 +119,20 @@ export class PagoFormComponent implements OnInit {
           this.mostrar_btn_destroy=permisos.find(p=>p.nombre=='ELIMINAR RESERVA CALENDARIO')?true:false;
         }
       });
+
+     let inicializadoSyncPago = false;
+     effect(() => {
+        const sync = this.comunicacionService.loadPagoSignal();
+        if (!inicializadoSyncPago) {
+          inicializadoSyncPago = true;
+          return;
+        }
+        if (sync.reserva_id !== null && sync.origen !== 'pago-form') {
+          if (this.reserva && Number(this.reserva.id) === Number(sync.reserva_id)) {
+            this.aplicarSincronizacionPago(sync);
+          }
+        }
+     });
   }
 
   ngOnInit() {
@@ -367,6 +382,29 @@ export class PagoFormComponent implements OnInit {
       }
   }   
 
+  private aplicarSincronizacionPago(sync: { balance?: any; pagos?: any[] }): void {
+      if (Array.isArray(sync.pagos)) {
+          if (sync.balance) {
+              this.balance.set(this.normalizarBalanceDetalles(sync.balance));
+          }
+          this.transaccion_pagos = sync.pagos as MovimientoModel[];
+          this.dataSourceMovimientos = new MatTableDataSource<MovimientoModel>(this.transaccion_pagos);
+          this.dataSourceMovimientos.paginator = this.paginator;
+          this.transaccion_pago = new MovimientoModel();
+          this.selectedTransacciones = [];
+          this.cdr.detectChanges();
+          return;
+      }
+      if (sync.balance) {
+          this.balance.set(this.normalizarBalanceDetalles(sync.balance));
+          this.transaccion_pago = new MovimientoModel();
+          this.selectedTransacciones = [];
+          this.cdr.detectChanges();
+          return;
+      }
+      this.cargarDatos();
+  }
+
   cargarDatos() {
       forkJoin({       
         transaccion_pago: this.transaccionPagoService.pagos(this.reserva.id),                          
@@ -381,6 +419,7 @@ export class PagoFormComponent implements OnInit {
                 this.dataSourceMovimientos = new MatTableDataSource<MovimientoModel>(this.transaccion_pagos);
                 this.dataSourceMovimientos.paginator = this.paginator;                        
                 this.selectedTransacciones = [];
+                this.cdr.detectChanges();
             }
         }
       });
@@ -422,7 +461,15 @@ export class PagoFormComponent implements OnInit {
             });
           }
           
-          this.comunicacionService.executeActionReserva.set(true); //Señal para indicar que hubo accion en reserva          
+          this.comunicacionService.executeActionReserva.set(true); //Señal para indicar que hubo accion en reserva
+          this.comunicacionService.loadPagoSignal.set({
+            reserva_id: this.reserva.id,
+            origen: 'pago-form',
+            balance: data.balance,
+            pagos: data.pagos,
+            trigger: Date.now()
+          });
+          this.comunicacionService.loadBitacoraSignal.set({ reserva_id: this.reserva.id, trigger: Date.now() });
           
         } else {
           this.alertService.show(res.mensaje, { duration: 5000, type: 'info' });
@@ -467,6 +514,14 @@ export class PagoFormComponent implements OnInit {
                 this.reserva.saldo=data.balance.saldo;                
                 this.items.update({id:this.reserva.id,cliente:this.reserva.cliente,start:this.reserva.fecha_ini,end:this.reserva.fecha_fin,group:this.reserva.habitacion_id,className:this.reserva.color,saldo:this.reserva.saldo});
                 this.comunicacionService.executeActionReserva.set(true); //Señal para indicar que hubo accion en reserva
+                this.comunicacionService.loadPagoSignal.set({
+                  reserva_id: this.reserva.id,
+                  origen: 'pago-form',
+                  balance: data.balance,
+                  pagos: data.pagos,
+                  trigger: Date.now()
+                });
+                this.comunicacionService.loadBitacoraSignal.set({ reserva_id: this.reserva.id, trigger: Date.now() });
 
             } else {
                 this.alertService.show(res.mensaje, { duration: 5000, type: 'info' });

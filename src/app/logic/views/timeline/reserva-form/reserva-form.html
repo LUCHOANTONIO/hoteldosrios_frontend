@@ -5,7 +5,7 @@
     </button>
 </h1>
 
-<mat-tab-group (selectedTabChange)="onTabChange($event)">
+<mat-tab-group>
     <mat-tab label="RESERVA">
         <form id="formularioreserva" autocomplete="off" #reservaForm="ngForm" (ngSubmit)="submitReserva(reservaForm)"
             appPreventEnterSubmit appAnimarPerderFoco [dialogRef]="dialogRef"
@@ -317,12 +317,12 @@
                                 @for (item of getResumenPagoItems(); track item.key) {
                                 <tr class="row-item"
                                     [class.selected]="isPagoItemSelectedActive(item)"
-                                    [class.paid]="isDisabled || item.saldoPrevio <= 0 || item.monto <= 0"
+                                    [class.paid]="isPagoItemDisabled(item)"
                                     (click)="toggleSeleccionPagoItem(item)">
                                     <td class="td-check" (click)="$event.stopPropagation()">
                                         <mat-checkbox
                                             [checked]="isPagoItemChecked(item)"
-                                            [disabled]="isDisabled || item.saldoPrevio <= 0 || item.monto <= 0"
+                                            [disabled]="isPagoItemDisabled(item)"
                                             (change)="toggleSeleccionPagoItem(item)"
                                             color="primary">
                                         </mat-checkbox>
@@ -369,7 +369,7 @@
                             <mat-select placeholder="Seleccionar forma de pago"
                                 [(ngModel)]="reserva.forma_pago_id"
                                 name="forma_pago_id"
-                                [disabled]="isDisabled || getSaldoPendientePrevioTotal() <= 0"
+                                [disabled]="isDatosPagoDisabled()"
                                 #cboFormaPagoAnticipo
                                 (keydown.enter)="txtAnticipo.focus()"
                                 appPreventEnterSelect
@@ -384,17 +384,22 @@
                             <mat-label>Monto</mat-label>
                             <input type="number" matInput placeholder="0.00"
                                 [(ngModel)]="reserva.anticipo"
-                                (ngModelChange)="onMontoPagoChange()"
+                                (ngModelChange)="onMontoPagoChange($event)"
+                                (input)="onMontoPagoInput($event)"
                                 name="anticipo"
-                                [readonly]="isDisabled || getSaldoPendientePrevioTotal() <= 0"
+                                [readonly]="isDatosPagoDisabled()"
                                 min="0"
-                                [max]="getSaldoPendientePrevioTotal() || null"
+                                [max]="getMaxMontoPago() || null"
                                 step="0.01"
                                 (focus)="$any($event.target).select()"
                                 (keydown)="bloquearSignosNegativos($event)"
                                 [required]="isMontoPagoRequerido()"
                                 #txtAnticipo
+                                #anticipoModel="ngModel"
                                 (keydown.enter)="txtDetallePago.focus()">
+                            @if (anticipoModel.errors?.['max']) {
+                            <mat-error>No puede superar Bs. {{ getMaxMontoPago() | number:'1.2-2' }}</mat-error>
+                            }
                         </mat-form-field>
 
                         <mat-form-field appearance="outline" class="col-12">
@@ -402,7 +407,7 @@
                             <input matInput placeholder=""
                                 [(ngModel)]="reserva.detalle_anticipo"
                                 name="detalle_anticipo"
-                                [readonly]="isDisabled || getSaldoPendientePrevioTotal() <= 0"
+                                [readonly]="isDatosPagoDisabled()"
                                 #txtDetallePago>
                         </mat-form-field>
                     </div>

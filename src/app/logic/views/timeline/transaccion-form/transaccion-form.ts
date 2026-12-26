@@ -234,6 +234,13 @@ export class TransaccionFormComponent implements OnInit, AfterViewInit {
 
           this.comunicacionService.executeActionReserva.set(true); //Señal para indicar que hubo accion en reserva               
           this.comunicacionService.loadBitacoraSignal.set({ reserva_id: this.reserva.id, trigger: Date.now() });
+          this.comunicacionService.loadPagoSignal.set({
+            reserva_id: this.reserva.id,
+            origen: 'transaccion-form',
+            balance: data.balance,
+            transacciones: data.transacciones,
+            trigger: Date.now()
+          });
 
         } else {
           this.alertService.show(res.mensaje, { duration: 10000, type: 'info' });
@@ -277,6 +284,13 @@ export class TransaccionFormComponent implements OnInit, AfterViewInit {
 
               this.comunicacionService.executeActionReserva.set(true); //Señal para indicar que hubo accion en reserva               
               this.comunicacionService.loadBitacoraSignal.set({ reserva_id: this.reserva.id, trigger: Date.now() });
+              this.comunicacionService.loadPagoSignal.set({
+                reserva_id: this.reserva.id,
+                origen: 'transaccion-form',
+                balance: data.balance,
+                transacciones: data.transacciones,
+                trigger: Date.now()
+              });
 
             } else {
               this.alertService.show(res.mensaje, { duration: 5000, type: 'info' });

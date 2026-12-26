@@ -62,8 +62,8 @@ import { AnimarPerderFocoDirective } from '../../../../base/shared/directives/an
 import { BotonGuardarDirective } from '../../../../base/shared/directives/boton-guardar.directive';
 
 //VARIOS
-import { Component, Inject, ChangeDetectorRef, ViewChild, effect, signal } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import { Component, Inject, ChangeDetectorRef, ViewChild, ElementRef, effect, signal } from '@angular/core';
+import { FormsModule, NgForm, NgModel } from '@angular/forms';
 import { CdkDrag, CdkDragHandle } from '@angular/cdk/drag-drop';
 import { forkJoin } from 'rxjs';
 import { ConfirmarComponent } from '../../../shared/views/confirmar/confirmar';
@@ -133,6 +133,8 @@ export class ReservaFormComponent {
   @ViewChild('cboCanalReserva') cboCanalReserva: any;
   @ViewChild('cboTipoDocId') cboTipoDocId: any;
   @ViewChild('cboFormaPagoAnticipo') cboFormaPagoAnticipo: any;
+  @ViewChild('txtAnticipo') txtAnticipo!: ElementRef<HTMLInputElement>;
+  @ViewChild('anticipoModel') anticipoModel!: NgModel;
 
   items: any;
   groups: any;
@@ -183,6 +185,8 @@ export class ReservaFormComponent {
   // Informacion de Pago Registrado y selección dinámica RESUMEN / DATOS PAGO
   selectedPagoKeys: string[] = [];
   pagoSeleccionManual: boolean = false;
+  pagoEditInicializado: boolean = false;
+  pagoModificadoEnEdicion: boolean = false;
   pagoRegistradoInfo: {
     id?: number | null;
     forma_pago_id?: number | null;
@@ -260,6 +264,29 @@ export class ReservaFormComponent {
         this.btnVisibleCheckOut = true;
       }
     }
+
+    let inicializadoSyncPago = false;
+    effect(() => {
+      const sync = this.comunicacionService.loadPagoSignal();
+      if (!inicializadoSyncPago) {
+        inicializadoSyncPago = true;
+        return;
+      }
+      if (sync.reserva_id !== null && sync.origen !== 'reserva-form') {
+        if (this.reserva && Number(this.reserva.id) === Number(sync.reserva_id)) {
+          if (Array.isArray(sync.transacciones)) {
+            this.reserva.transacciones = sync.transacciones as TransaccionModel[];
+            this.dataSourceTransaccion = new MatTableDataSource<TransaccionModel>(this.reserva.transacciones);
+            this.sincronizarSeleccionPagoTrasCambioCargos();
+          }
+          if (Array.isArray(sync.pagos) || sync.balance) {
+            this.aplicarDatosPagos(sync.pagos, sync.balance, true);
+          } else {
+            this.cargarDatosPagos(this.reserva.id, false, true);
+          }
+        }
+      }
+    });
 
     effect(() => {
       this.triggerEstadoReserva(); // Disparador reactivo para cuando hay cambio de estado_reserva_id   
@@ -839,6 +866,8 @@ export class ReservaFormComponent {
       this.reserva.detalle_anticipo = '';
       this.selectedPagoKeys = [];
       this.pagoSeleccionManual = false;
+      this.pagoEditInicializado = false;
+      this.pagoModificadoEnEdicion = false;
       if (this.reserva.grupo_id || this.reserva.is_grupal) {
         this.selectedHabitaciones = (this.reserva.habitacion_ids && this.reserva.habitacion_ids.length > 0)
           ? this.reserva.habitacion_ids.map(id => Number(id))
@@ -879,7 +908,7 @@ export class ReservaFormComponent {
         this.alertService.show("El monto no puede ser vacío o cero", { duration: 5000, type: 'info' });
         return;
       }
-      if (this.reserva.id > 0) {
+      if (this.reserva.id > 0 && !this.puedeModificarPago()) {
         const totalGeneral = this.getTotalGeneral();
         const totalPagadoReal = this.getTotalPagadoReal();
         if (totalGeneral + 0.009 < totalPagadoReal) {
@@ -901,12 +930,15 @@ export class ReservaFormComponent {
         }
       }
       const anticipoVal = this.redondearMoneda(this.reserva.anticipo);
-      const saldoPendientePrevio = this.getSaldoPendientePrevioTotal();
-      if (anticipoVal > saldoPendientePrevio + 0.009) {
-        this.alertService.show(`El monto no puede superar el saldo pendiente de Bs. ${saldoPendientePrevio.toFixed(2)}`, { duration: 5000, type: 'warning' });
+      const maxPagoPermitido = this.getMaxMontoPago();
+      if (anticipoVal > maxPagoPermitido + 0.009) {
+        const msgMax = this.puedeModificarPago()
+          ? `El monto no puede superar el total de Bs. ${maxPagoPermitido.toFixed(2)}`
+          : `El monto no puede superar el saldo pendiente de Bs. ${maxPagoPermitido.toFixed(2)}`;
+        this.alertService.show(msgMax, { duration: 5000, type: 'warning' });
         return;
       }
-      if (saldoPendientePrevio > 0 && anticipoVal <= 0) {
+      if (!this.puedeModificarPago() && maxPagoPermitido > 0 && anticipoVal <= 0) {
         f.form.controls['anticipo']?.setErrors({ required: true });
         f.form.controls['anticipo']?.markAsTouched();
         this.alertService.show("El pago no puede ser vacío o cero", { duration: 5000, type: 'warning' });
@@ -1050,8 +1082,10 @@ export class ReservaFormComponent {
           this.reserva.detalle_anticipo = '';
           this.selectedPagoKeys = [];
           this.pagoSeleccionManual = false;
+          this.pagoEditInicializado = false;
+          this.pagoModificadoEnEdicion = false;
           if (this.reserva.id > 0) {
-            this.cargarDatosPagos(this.reserva.id);
+            this.cargarDatosPagos(this.reserva.id, true);
           }
           this.reserva.fecha_ini = moment(this.reserva.fecha_ini).format("YYYY-MM-DD");
           this.reserva.fecha_fin = moment(this.reserva.fecha_fin).format("YYYY-MM-DD");
@@ -1182,11 +1216,17 @@ export class ReservaFormComponent {
     this.btnVisibleCheckOut = false;
     this.normalizarPreciosReserva();
     this.calcularTotal();
-    this.reserva.anticipo = null as any;
-    this.reserva.forma_pago_id = null as any;
-    this.reserva.detalle_anticipo = '';
-    this.selectedPagoKeys = [];
-    this.pagoSeleccionManual = false;
+    if (this.puedeModificarPago()) {
+      this.inicializarDatosPagoParaEdicion();
+      this.pagoEditInicializado = true;
+    } else {
+      this.reserva.anticipo = null as any;
+      this.reserva.forma_pago_id = null as any;
+      this.reserva.detalle_anticipo = '';
+      this.selectedPagoKeys = [];
+      this.pagoSeleccionManual = false;
+      this.pagoEditInicializado = false;
+    }
   }
 
   modificarReserva() {
@@ -1203,6 +1243,7 @@ export class ReservaFormComponent {
     const detalleEditado = this.reserva.detalle_anticipo || '';
     const pagosDetalle = anticipoIngresado > 0 ? this.generarPagosDetallePayload() : [];
 
+    const modificarPago = this.puedeModificarPago() && this.pagoModificadoEnEdicion;
     const payload: any = {
       ...this.reserva,
       fecha_ini: moment(this.reserva.fecha_ini).format('YYYY-MM-DD'),
@@ -1220,8 +1261,9 @@ export class ReservaFormComponent {
       pago_id: this.pagoRegistradoInfo?.id || null,
       forma_pago_id: formaPagoEditada,
       anticipo: anticipoIngresado,
-      anticipo_editado: true,
-      modo_nuevo_pago: true,
+      anticipo_editado: modificarPago || !this.puedeModificarPago(),
+      modo_nuevo_pago: !this.puedeModificarPago(),
+      modo_modificar_pago: modificarPago,
       pagos_detalle: pagosDetalle,
       detalle_anticipo: detalleEditado,
       eliminar_comprobante: this.eliminarComprobanteFlag
@@ -1270,8 +1312,10 @@ export class ReservaFormComponent {
           this.reserva.detalle_anticipo = '';
           this.selectedPagoKeys = [];
           this.pagoSeleccionManual = false;
+          this.pagoEditInicializado = false;
+          this.pagoModificadoEnEdicion = false;
           if (this.reserva.id > 0) {
-            this.cargarDatosPagos(this.reserva.id);
+            this.cargarDatosPagos(this.reserva.id, true);
           }
           this.reserva.fecha_ini = moment(this.reserva.fecha_ini).format("YYYY-MM-DD");
           this.reserva.fecha_fin = moment(this.reserva.fecha_fin).format("YYYY-MM-DD");
@@ -1720,6 +1764,57 @@ export class ReservaFormComponent {
     return items;
   }
 
+  puedeModificarPago(): boolean {
+    return !this.isDisabled
+      && !!(this.reserva && this.reserva.id && this.reserva.id > 0)
+      && Number(this.reserva.estado_reserva_id) !== 3;
+  }
+
+  private getCapacidadPagoItem(item: { monto: number; saldoPrevio: number }): number {
+    return this.puedeModificarPago() ? item.monto : item.saldoPrevio;
+  }
+
+  private inicializarDatosPagoParaEdicion(): void {
+    // Al entrar en modo Modificar, los checkboxes inician desmarcados
+    // para que el usuario marque nuevamente lo que desea modificar.
+    this.selectedPagoKeys = [];
+    this.pagoSeleccionManual = false;
+    this.pagoModificadoEnEdicion = false;
+    this.reserva.anticipo = null as any;
+    this.reserva.forma_pago_id = null as any;
+    this.reserva.detalle_anticipo = '';
+  }
+
+  private activarEdicionPago(): void {
+    if (this.puedeModificarPago() && !this.pagoModificadoEnEdicion) {
+      this.pagoModificadoEnEdicion = true;
+      if (!this.reserva.forma_pago_id && this.pagoRegistradoInfo?.forma_pago_id) {
+        this.reserva.forma_pago_id = this.pagoRegistradoInfo.forma_pago_id;
+      }
+    }
+  }
+
+  getMaxMontoPago(): number {
+    if (this.puedeModificarPago()) {
+      return this.getTotalGeneral();
+    }
+    return this.getSaldoPendientePrevioTotal();
+  }
+
+  isDatosPagoDisabled(): boolean {
+    return this.isDisabled || this.getMaxMontoPago() <= 0;
+  }
+
+  isPagoItemDisabled(item: any): boolean {
+    if (this.isDisabled || !item || item.monto <= 0) {
+      return true;
+    }
+    if (this.puedeModificarPago()) {
+      return false;
+    }
+    return item.saldoPrevio <= 0;
+  }
+
   getResumenPagoItems(): Array<{
     key: string;
     is_base: number;
@@ -1735,15 +1830,19 @@ export class ReservaFormComponent {
     saldoMostrar: number;
   }> {
     const rawItems = this.buildRawResumenItems();
-    const montoActual = this.isDisabled ? 0 : this.redondearMoneda(Math.max(0, Number(this.reserva?.anticipo) || 0));
+    const modoEditarPago = this.puedeModificarPago() && this.pagoModificadoEnEdicion;
+    const montoActual = (this.isDisabled || (this.puedeModificarPago() && !this.pagoModificadoEnEdicion))
+      ? 0
+      : this.redondearMoneda(Math.max(0, Number(this.reserva?.anticipo) || 0));
     let restante = montoActual;
     const cubiertoMap = new Map<string, number>();
 
     if (restante > 0 && this.selectedPagoKeys.length > 0) {
       for (const it of rawItems) {
         if (restante <= 0) break;
-        if (this.selectedPagoKeys.includes(it.key) && it.saldoPrevio > 0) {
-          const cub = this.redondearMoneda(Math.min(restante, it.saldoPrevio));
+        const cap = modoEditarPago ? it.monto : it.saldoPrevio;
+        if (this.selectedPagoKeys.includes(it.key) && cap > 0) {
+          const cub = this.redondearMoneda(Math.min(restante, cap));
           cubiertoMap.set(it.key, cub);
           restante = this.redondearMoneda(restante - cub);
         }
@@ -1753,8 +1852,9 @@ export class ReservaFormComponent {
     if (restante > 0) {
       for (const it of rawItems) {
         if (restante <= 0) break;
+        const cap = modoEditarPago ? it.monto : it.saldoPrevio;
         const yaCubierto = cubiertoMap.get(it.key) || 0;
-        const disponible = this.redondearMoneda(Math.max(0, it.saldoPrevio - yaCubierto));
+        const disponible = this.redondearMoneda(Math.max(0, cap - yaCubierto));
         if (disponible > 0) {
           const extra = this.redondearMoneda(Math.min(restante, disponible));
           cubiertoMap.set(it.key, this.redondearMoneda(yaCubierto + extra));
@@ -1765,7 +1865,9 @@ export class ReservaFormComponent {
 
     return rawItems.map(it => {
       const cubiertoActual = cubiertoMap.get(it.key) || 0;
-      const pagadoMostrar = this.redondearMoneda(it.pagadoPrevio + cubiertoActual);
+      const pagadoMostrar = modoEditarPago
+        ? cubiertoActual
+        : this.redondearMoneda(it.pagadoPrevio + cubiertoActual);
       const saldoMostrar = this.redondearMoneda(Math.max(0, it.monto - pagadoMostrar));
       return {
         ...it,
@@ -1792,10 +1894,16 @@ export class ReservaFormComponent {
   }
 
   hasPendingResumenItems(): boolean {
+    if (this.puedeModificarPago()) {
+      return this.buildRawResumenItems().some(it => it.monto > 0);
+    }
     return this.buildRawResumenItems().some(it => it.monto > 0 && it.saldoPrevio > 0);
   }
 
   isAllResumenPaidOrSelected(): boolean {
+    if (this.puedeModificarPago() && !this.pagoModificadoEnEdicion) {
+      return false;
+    }
     const items = this.getResumenPagoItems();
     const conMonto = items.filter(it => it.monto > 0);
     if (conMonto.length === 0) return false;
@@ -1803,6 +1911,12 @@ export class ReservaFormComponent {
   }
 
   isPagoItemChecked(item: any): boolean {
+    if (this.puedeModificarPago()) {
+      if (!this.pagoModificadoEnEdicion) {
+        return false;
+      }
+      return item.cubiertoActual > 0 || this.selectedPagoKeys.includes(item.key);
+    }
     if (item.monto > 0 && item.saldoPrevio <= 0) {
       return true;
     }
@@ -1813,11 +1927,21 @@ export class ReservaFormComponent {
   }
 
   isPagoItemSelectedActive(item: any): boolean {
-    return !this.isDisabled && item.saldoPrevio > 0 && (item.cubiertoActual > 0 || this.selectedPagoKeys.includes(item.key));
+    if (this.isDisabled || !item || item.monto <= 0) {
+      return false;
+    }
+    if (this.puedeModificarPago()) {
+      if (!this.pagoModificadoEnEdicion) {
+        return false;
+      }
+      return item.cubiertoActual > 0 || this.selectedPagoKeys.includes(item.key);
+    }
+    return item.saldoPrevio > 0 && (item.cubiertoActual > 0 || this.selectedPagoKeys.includes(item.key));
   }
 
   isMontoPagoRequerido(): boolean {
     if (this.isDisabled) return false;
+    if (this.puedeModificarPago()) return false;
     return this.getSaldoPendientePrevioTotal() > 0;
   }
 
@@ -1835,13 +1959,14 @@ export class ReservaFormComponent {
   }
 
   toggleSeleccionPagoItem(item: any): void {
-    if (this.isDisabled || !item || item.saldoPrevio <= 0 || item.monto <= 0) {
+    if (this.isPagoItemDisabled(item)) {
       return;
     }
+    this.activarEdicionPago();
     // Si había selección automática por escribir monto y no estaba en selectedPagoKeys, inicializar con los cubiertos actuales
     if (!this.pagoSeleccionManual && this.selectedPagoKeys.length === 0 && this.redondearMoneda(this.reserva.anticipo) > 0) {
       this.selectedPagoKeys = this.getResumenPagoItems()
-        .filter(it => it.saldoPrevio > 0 && it.cubiertoActual > 0)
+        .filter(it => this.getCapacidadPagoItem(it) > 0 && it.cubiertoActual > 0)
         .map(it => it.key);
     }
 
@@ -1857,8 +1982,9 @@ export class ReservaFormComponent {
 
   toggleSeleccionTodosPago(checked: boolean): void {
     if (this.isDisabled) return;
+    this.activarEdicionPago();
     if (checked) {
-      const pendientes = this.buildRawResumenItems().filter(it => it.monto > 0 && it.saldoPrevio > 0);
+      const pendientes = this.buildRawResumenItems().filter(it => it.monto > 0 && this.getCapacidadPagoItem(it) > 0);
       this.selectedPagoKeys = pendientes.map(it => it.key);
       this.pagoSeleccionManual = true;
       this.recalcularMontoDesdeSeleccion();
@@ -1872,7 +1998,7 @@ export class ReservaFormComponent {
 
   private recalcularMontoDesdeSeleccion(): void {
     const rawItems = this.buildRawResumenItems();
-    const seleccionados = rawItems.filter(it => this.selectedPagoKeys.includes(it.key) && it.saldoPrevio > 0);
+    const seleccionados = rawItems.filter(it => this.selectedPagoKeys.includes(it.key) && this.getCapacidadPagoItem(it) > 0);
     this.selectedPagoKeys = seleccionados.map(it => it.key);
 
     if (seleccionados.length === 0) {
@@ -1882,7 +2008,7 @@ export class ReservaFormComponent {
       return;
     }
 
-    const totalSel = this.redondearMoneda(seleccionados.reduce((acc, it) => acc + it.saldoPrevio, 0));
+    const totalSel = this.redondearMoneda(seleccionados.reduce((acc, it) => acc + this.getCapacidadPagoItem(it), 0));
     this.reserva.anticipo = totalSel;
 
     if (seleccionados.length === 1) {
@@ -1892,26 +2018,62 @@ export class ReservaFormComponent {
     }
   }
 
-  onMontoPagoChange(): void {
+  onMontoPagoInput(event: Event): void {
+    if (this.isDisabled) return;
+    const inputEl = event.target as HTMLInputElement;
+    if (!inputEl || inputEl.value === '') return;
+
+    const maxPermitido = this.getMaxMontoPago();
+    const rawVal = Number(inputEl.value);
+    if (isNaN(rawVal)) return;
+
+    if (rawVal < 0) {
+      this.aplicarLimiteMontoPago(0, inputEl);
+      this.onMontoPagoChange(0);
+      return;
+    }
+
+    if (maxPermitido >= 0 && rawVal > maxPermitido) {
+      this.aplicarLimiteMontoPago(maxPermitido, inputEl);
+      this.onMontoPagoChange(maxPermitido);
+    }
+  }
+
+  private aplicarLimiteMontoPago(valor: number, inputEl?: HTMLInputElement): void {
+    this.reserva.anticipo = valor;
+    const el = inputEl || this.txtAnticipo?.nativeElement;
+    if (el) {
+      el.value = String(valor);
+    }
+    if (this.anticipoModel?.control) {
+      this.anticipoModel.control.setValue(valor, { emitEvent: false });
+      this.anticipoModel.control.updateValueAndValidity({ emitEvent: false });
+    }
+  }
+
+  onMontoPagoChange(nuevoValor?: any): void {
     if (this.isDisabled) return;
     this.pagoSeleccionManual = false;
 
-    if (this.reserva.anticipo === null || this.reserva.anticipo === undefined || (this.reserva.anticipo as any) === '') {
+    const valorActual = nuevoValor !== undefined ? nuevoValor : this.reserva.anticipo;
+    if (valorActual === null || valorActual === undefined || valorActual === '') {
       this.selectedPagoKeys = [];
       this.reserva.detalle_anticipo = '';
       return;
     }
 
-    let monto = Number(this.reserva.anticipo);
+    this.activarEdicionPago();
+
+    let monto = Number(valorActual);
     if (isNaN(monto) || monto < 0) {
-      this.reserva.anticipo = 0;
+      this.aplicarLimiteMontoPago(0);
       monto = 0;
     }
 
-    const maxPermitido = this.getSaldoPendientePrevioTotal();
+    const maxPermitido = this.getMaxMontoPago();
     if (maxPermitido >= 0 && monto > maxPermitido) {
       monto = maxPermitido;
-      this.reserva.anticipo = maxPermitido;
+      this.aplicarLimiteMontoPago(maxPermitido);
     } else {
       monto = this.redondearMoneda(monto);
     }
@@ -1922,12 +2084,12 @@ export class ReservaFormComponent {
       return;
     }
 
-    const pendientes = this.buildRawResumenItems().filter(it => it.saldoPrevio > 0);
+    const pendientes = this.buildRawResumenItems().filter(it => this.getCapacidadPagoItem(it) > 0);
     let restante = monto;
     const cubiertos: typeof pendientes = [];
     for (const it of pendientes) {
       if (restante <= 0) break;
-      const cub = this.redondearMoneda(Math.min(restante, it.saldoPrevio));
+      const cub = this.redondearMoneda(Math.min(restante, this.getCapacidadPagoItem(it)));
       if (cub > 0) {
         cubiertos.push(it);
         restante = this.redondearMoneda(restante - cub);
@@ -2133,6 +2295,12 @@ export class ReservaFormComponent {
             }
             this.comunicacionService.executeActionReserva.set(true);
             this.comunicacionService.loadBitacoraSignal.set({ reserva_id: this.reserva.id, trigger: Date.now() });
+            this.comunicacionService.loadPagoSignal.set({
+              reserva_id: this.reserva.id,
+              origen: 'reserva-form',
+              balance: data.balance,
+              trigger: Date.now()
+            });
             this.inicializarNuevoServicio();
           } else {
             this.alertService.show(res.mensaje, { duration: 5000, type: 'info' });
@@ -2208,6 +2376,12 @@ export class ReservaFormComponent {
               }
               this.comunicacionService.executeActionReserva.set(true);
               this.comunicacionService.loadBitacoraSignal.set({ reserva_id: this.reserva.id, trigger: Date.now() });
+              this.comunicacionService.loadPagoSignal.set({
+                reserva_id: this.reserva.id,
+                origen: 'reserva-form',
+                balance: data.balance,
+                trigger: Date.now()
+              });
               this.alertService.show(`"${item.descripcion}" agregado con éxito`, { duration: 3000, type: 'success' });
               this.inicializarNuevoServicio();
               resolve(true);
@@ -2308,6 +2482,12 @@ export class ReservaFormComponent {
                 }
                 this.comunicacionService.executeActionReserva.set(true);
                 this.comunicacionService.loadBitacoraSignal.set({ reserva_id: this.reserva.id, trigger: Date.now() });
+                this.comunicacionService.loadPagoSignal.set({
+                  reserva_id: this.reserva.id,
+                  origen: 'reserva-form',
+                  balance: data.balance,
+                  trigger: Date.now()
+                });
                 this.alertService.show("Servicio adicional eliminado", { duration: 3000, type: 'success' });
               } else {
                 this.alertService.show(res.mensaje, { duration: 5000, type: 'info' });
@@ -2378,40 +2558,56 @@ export class ReservaFormComponent {
     }
   }
 
-  onTabChange(event: any): void {
-    if (event?.index === 0 && this.reserva?.id && this.reserva.id > 0) {
-      this.cargarDatosPagos(this.reserva.id);
+  private aplicarDatosPagos(pagos?: any[], balanceData?: any, forzarActualizacionEdicion: boolean = false): void {
+    if (Array.isArray(pagos)) {
+      const pagosOrdenados = [...pagos].sort((a: any, b: any) => Number(a.id) - Number(b.id));
+      const primerPago = pagosOrdenados[0] || null;
+      const totalPagado = pagosOrdenados.reduce((sum: number, p: any) => sum + (Number(p.monto) || 0), 0);
+      const fpDesc = primerPago ? (primerPago.forma_pago || this.forma_pagos.find(f => f.id === primerPago.forma_pago_id)?.descripcion || '') : '';
+      this.pagoRegistradoInfo = {
+        id: primerPago?.id || null,
+        forma_pago_id: primerPago?.forma_pago_id || null,
+        forma_pago_desc: fpDesc,
+        detalle: primerPago?.detalle || '',
+        monto: Number(totalPagado.toFixed(2))
+      };
     }
+    if (balanceData) {
+      this.balance.set(balanceData);
+      if (balanceData.saldo !== undefined && balanceData.saldo !== null) {
+        this.reserva.saldo = Number(balanceData.saldo);
+      }
+    }
+    if (this.puedeModificarPago() && (!this.pagoEditInicializado || forzarActualizacionEdicion)) {
+      this.inicializarDatosPagoParaEdicion();
+      if (this.reserva.anticipo !== null && this.reserva.anticipo !== undefined) {
+        this.aplicarLimiteMontoPago(Number(this.reserva.anticipo));
+      } else if (this.txtAnticipo?.nativeElement) {
+        this.txtAnticipo.nativeElement.value = '';
+        this.anticipoModel?.control?.setValue(null, { emitEvent: false });
+      }
+      this.pagoEditInicializado = true;
+    }
+    this.cdr.detectChanges();
   }
 
-  cargarDatosPagos(reserva_id: number): void {
+  cargarDatosPagos(reserva_id: number, emitirSignal: boolean = false, forzarActualizacionEdicion: boolean = false): void {
     if (!reserva_id || reserva_id <= 0) return;
     this.transaccionPagoService.pagos(reserva_id).subscribe({
       next: (res) => {
         if (res?.dato) {
           try {
             const data_pagos = typeof res.dato === 'string' ? JSON.parse(res.dato) : res.dato;
-            if (data_pagos?.pagos && Array.isArray(data_pagos.pagos)) {
-              const pagosOrdenados = [...data_pagos.pagos].sort((a: any, b: any) => Number(a.id) - Number(b.id));
-              const pagosAnticipo = pagosOrdenados.filter((p: any) => !p.transaccion_id);
-              const primerPago = pagosAnticipo[0] || pagosOrdenados[0] || null;
-              const totalAnticipo = pagosAnticipo.reduce((sum: number, p: any) => sum + (Number(p.monto) || 0), 0);
-              const fpDesc = primerPago ? (primerPago.forma_pago || this.forma_pagos.find(f => f.id === primerPago.forma_pago_id)?.descripcion || '') : '';
-              this.pagoRegistradoInfo = {
-                id: primerPago?.id || null,
-                forma_pago_id: primerPago?.forma_pago_id || null,
-                forma_pago_desc: fpDesc,
-                detalle: primerPago?.detalle || '',
-                monto: Number(totalAnticipo.toFixed(2))
-              };
+            this.aplicarDatosPagos(data_pagos?.pagos, data_pagos?.balance, forzarActualizacionEdicion);
+            if (emitirSignal) {
+              this.comunicacionService.loadPagoSignal.set({
+                reserva_id,
+                origen: 'reserva-form',
+                balance: data_pagos?.balance,
+                pagos: data_pagos?.pagos,
+                trigger: Date.now()
+              });
             }
-            if (data_pagos?.balance) {
-              this.balance.set(data_pagos.balance);
-              if (data_pagos.balance.saldo !== undefined && data_pagos.balance.saldo !== null) {
-                this.reserva.saldo = Number(data_pagos.balance.saldo);
-              }
-            }
-            this.cdr.detectChanges();
           } catch (e) {
             console.error("Error al procesar datos de pagos en reserva-form:", e);
           }
