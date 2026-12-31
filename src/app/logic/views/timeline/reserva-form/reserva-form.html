@@ -435,7 +435,7 @@
                         <div class="comprobante-dropzone" (click)="inputComprobante.click()">
                             <mat-icon class="dropzone-icon">add_photo_alternate</mat-icon>
                             <div class="dropzone-title">Cargar comprobante de pago en imagen</div>
-                            <div class="dropzone-subtitle">Formatos permitidos: JPG, PNG, WEBP (máx. 5 MB)</div>
+                            <div class="dropzone-subtitle">Formatos permitidos: JPG, PNG, WEBP (se optimiza automáticamente)</div>
                             <button type="button" mat-stroked-button color="primary" class="mt-2"
                                 (click)="$event.stopPropagation(); inputComprobante.click()">
                                 <mat-icon>upload</mat-icon>
@@ -457,8 +457,8 @@
                                 </div>
                             </div>
                             <div class="comprobante-info">
-                                <div class="comprobante-filename" [title]="comprobanteNombre || 'Comprobante de pago'">
-                                    {{ comprobanteNombre || 'Comprobante de pago' }}
+                                <div class="comprobante-filename">
+                                    Comprobante de pago
                                 </div>
                                 <div class="comprobante-actions">
                                     <button type="button" mat-stroked-button color="primary" (click)="abrirComprobanteModal()">

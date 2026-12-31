@@ -2651,23 +2651,78 @@ export class ReservaFormComponent {
       return;
     }
 
-    const maxSizeBytes = 5 * 1024 * 1024;
-    if (file.size > maxSizeBytes) {
-      this.alertService.show('La imagen del comprobante no debe superar los 5 MB', { duration: 4000, type: 'warning' });
-      input.value = '';
-      return;
-    }
-
-    this.comprobanteFile = file;
-    this.comprobanteNombre = file.name;
-    this.eliminarComprobanteFlag = false;
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      this.comprobantePreviewUrl = reader.result as string;
+    this.comprimirImagenComprobante(file).then(({ file: optimizedFile, previewUrl }) => {
+      this.comprobanteFile = optimizedFile;
+      this.comprobanteNombre = optimizedFile.name;
+      this.eliminarComprobanteFlag = false;
+      this.comprobantePreviewUrl = previewUrl;
       this.cdr.detectChanges();
-    };
-    reader.readAsDataURL(file);
+    }).catch(() => {
+      this.comprobanteFile = file;
+      this.comprobanteNombre = file.name;
+      this.eliminarComprobanteFlag = false;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        this.comprobantePreviewUrl = reader.result as string;
+        this.cdr.detectChanges();
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  private comprimirImagenComprobante(file: File, maxDimension: number = 1200, quality: number = 0.75): Promise<{ file: File; previewUrl: string }> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+      reader.onload = () => {
+        const dataUrl = reader.result as string;
+        const img = new Image();
+        img.onerror = () => reject(new Error('No se pudo cargar la imagen'));
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxDimension || height > maxDimension) {
+            const ratio = Math.min(maxDimension / width, maxDimension / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('No se pudo inicializar el canvas'));
+            return;
+          }
+
+          // Fondo blanco para convertir transparencias (PNG/WEBP) a JPG limpiamente
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+
+          canvas.toBlob(
+            (blob) => {
+              if (!blob) {
+                reject(new Error('No se pudo comprimir la imagen'));
+                return;
+              }
+              const baseName = file.name.replace(/\.[^/.]+$/, '') || 'comprobante';
+              const optimizedFile = new File([blob], `${baseName}.jpg`, {
+                type: 'image/jpeg',
+                lastModified: Date.now()
+              });
+              const previewUrl = canvas.toDataURL('image/jpeg', quality);
+              resolve({ file: optimizedFile, previewUrl });
+            },
+            'image/jpeg',
+            quality
+          );
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   eliminarComprobante(input?: HTMLInputElement): void {
