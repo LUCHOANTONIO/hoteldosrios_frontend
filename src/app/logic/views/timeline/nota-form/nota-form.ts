@@ -15,7 +15,7 @@ import { ReservaModel } from '../../../models/reserva.model';
 import { NotaModel } from '../../../models/nota.model';
 
 //ANGULAR
-import { Component, ElementRef, Input, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { AlertService } from '../../../../base/services/local/alert.service';
 
@@ -46,6 +46,8 @@ import { ConfirmarEliminarComponent } from '../../../../base/shared/views/confir
 export class NotaFormComponent implements OnInit {
   @Input() reserva!: ReservaModel;
   @Input() items!: any;
+  @Input() notasPendientes: string[] = [];
+  @Output() notasPendientesChange = new EventEmitter<string[]>();
   @ViewChild('txtNota') txtNota!: ElementRef<HTMLTextAreaElement>;
 
   nota: NotaModel = new NotaModel();
@@ -54,6 +56,7 @@ export class NotaFormComponent implements OnInit {
   notaSeleccionadaId: number | null = null;
   isGuardando: boolean = false;
   isEliminandoId: number | null = null;
+  private tempNotaIdCounter: number = -1;
 
   constructor(
     private notaService: NotaService,
@@ -62,10 +65,27 @@ export class NotaFormComponent implements OnInit {
     private dialog: MatDialog
   ) {}
 
+  private esReservaSinGuardar(): boolean {
+    return !this.reserva || !this.reserva.id || Number(this.reserva.id) <= 0;
+  }
+
+  private emitirNotasPendientes(): void {
+    this.notasPendientesChange.emit(this.notas.map(n => n.descripcion));
+  }
+
   ngOnInit() {
     setTimeout(() => {
-      if (this.reserva) {
+      if (this.reserva && Number(this.reserva.id) > 0) {
         this.cargarNotas(this.reserva.id);
+      } else if (Array.isArray(this.notasPendientes) && this.notasPendientes.length > 0) {
+        this.notas = this.notasPendientes.map(desc => {
+          const n = new NotaModel();
+          n.id = this.tempNotaIdCounter--;
+          n.descripcion = desc;
+          n.usuario = 'Pendiente de guardar';
+          n.fecha = '';
+          return n;
+        });
       }
     });
   }
@@ -105,6 +125,19 @@ export class NotaFormComponent implements OnInit {
   }
 
   adicionarNota() {
+    if (this.esReservaSinGuardar()) {
+      const nueva = new NotaModel();
+      nueva.id = this.tempNotaIdCounter--;
+      nueva.descripcion = this.nota.descripcion.trim();
+      nueva.usuario = 'Pendiente de guardar';
+      nueva.fecha = '';
+      this.notas = [nueva, ...this.notas];
+      this.nota = new NotaModel();
+      this.emitirNotasPendientes();
+      this.alertService.show('Nota agregada (se guardará con la reserva)', { duration: 3000, type: 'success' });
+      return;
+    }
+
     this.isGuardando = true;
     const payload: NotaModel = new NotaModel();
     payload.reserva_id = this.reserva.id;
@@ -156,6 +189,17 @@ export class NotaFormComponent implements OnInit {
   }
 
   guardarEdicion() {
+    if (this.esReservaSinGuardar()) {
+      const idx = this.notas.findIndex(n => n.id === this.nota.id);
+      if (idx !== -1) {
+        this.notas[idx].descripcion = this.nota.descripcion.trim();
+        this.emitirNotasPendientes();
+      }
+      this.cancelarEdicion();
+      this.alertService.show('Nota modificada correctamente', { duration: 3000, type: 'success' });
+      return;
+    }
+
     this.isGuardando = true;
     const payload: NotaModel = new NotaModel();
     payload.id = this.nota.id;
@@ -184,6 +228,16 @@ export class NotaFormComponent implements OnInit {
   }
 
   eliminarNota(item: NotaModel) {
+    if (this.esReservaSinGuardar()) {
+      this.notas = this.notas.filter(n => n.id !== item.id);
+      if (this.modoEdicion && this.notaSeleccionadaId === item.id) {
+        this.cancelarEdicion();
+      }
+      this.emitirNotasPendientes();
+      this.alertService.show('Nota eliminada correctamente', { duration: 3000, type: 'success' });
+      return;
+    }
+
     const dialogRef = this.dialog.open(ConfirmarEliminarComponent, {
       width: '320px',
       data: item.id.toString()

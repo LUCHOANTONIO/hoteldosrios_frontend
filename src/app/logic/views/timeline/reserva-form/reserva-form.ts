@@ -181,6 +181,7 @@ export class ReservaFormComponent {
   comprobanteNombre: string = '';
   mostrarComprobanteModal: boolean = false;
   eliminarComprobanteFlag: boolean = false;
+  notasPendientes: string[] = [];
 
   // Informacion de Pago Registrado y selección dinámica RESUMEN / DATOS PAGO
   selectedPagoKeys: string[] = [];
@@ -1037,7 +1038,8 @@ export class ReservaFormComponent {
       transacciones: this.reserva.transacciones || [],
       anticipo: montoPago,
       detalle_anticipo: montoPago > 0 ? (this.reserva.detalle_anticipo || '') : '',
-      pagos_detalle: pagosDetalle
+      pagos_detalle: pagosDetalle,
+      notas_pendientes: this.notasPendientes
     };
 
     let requestPayload: ReservaModel | FormData = payload;

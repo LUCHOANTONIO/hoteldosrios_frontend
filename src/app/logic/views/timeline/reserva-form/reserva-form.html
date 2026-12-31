@@ -585,4 +585,13 @@
 
     }
 
+    @if (is_externo) {
+    <mat-tab>
+        <ng-template mat-tab-label>
+            <mat-icon>notifications</mat-icon>
+        </ng-template>
+        <app-nota-form [reserva]="reserva" [items]="items" [(notasPendientes)]="notasPendientes"></app-nota-form>
+    </mat-tab>
+    }
+
 </mat-tab-group>
