@@ -902,9 +902,9 @@ export class ReservaFormComponent {
         this.alertService.show("La fecha inicial es obligatoria", { duration: 5000, type: 'info' });
         return;
       }
-      if (!this.reserva.total || Number(this.reserva.total) <= 0) {
-        f.form.controls['total']?.setErrors({ required: true });
-        f.form.controls['total']?.markAsTouched();
+      if (this.is_externo && (!this.reserva.total || Number(this.reserva.total) <= 0)) {
+        f.form.controls['precio_total']?.setErrors({ required: true });
+        f.form.controls['precio_total']?.markAsTouched();
         this.alertService.show("El monto no puede ser vacío o cero", { duration: 5000, type: 'info' });
         return;
       }
