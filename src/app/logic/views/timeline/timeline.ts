@@ -134,12 +134,23 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
   private isPointerDownInTimeline: boolean = false;
   private lastPointerItemId: number | null = null;
   private lastPointerItemTimestamp: number = 0;
+  private lastPointerCellTime: Date | null = null;
   private abriendoEdicionItemGuard: boolean = false;
 
   private readonly onTimelinePointerDownCapture = (ev: Event) => {
     this.isPointerDownInTimeline = true;
     this.lastPointerItemId = this.obtenerReservaIdDesdeEvento(ev);
     this.lastPointerItemTimestamp = Date.now();
+    if (this.timeLine) {
+      try {
+        const props = this.timeLine.getEventProperties(ev);
+        if (props?.time) {
+          this.lastPointerCellTime = props.time;
+        }
+      } catch {
+        // Ignorar si el evento no es compatible con getEventProperties
+      }
+    }
     this.cerrarGrupoPreviewInmediato();
   };
 
@@ -675,8 +686,13 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
           this.abrirEdicionReservaDesdeItem(this.lastPointerItemId);
           return;
         }
-        let fechaInicio = moment(item.start);
-        let fechaFin = moment(fechaInicio).add(1, 'days');
+        // Tomar el tiempo real de la celda clicada antes del redondeo (snap) de vis-timeline,
+        // ya que TimeStep.snap redondea horas >= 18:00 (lado derecho de la celda) al día siguiente.
+        const tiempoCelda = (this.lastPointerCellTime && (Date.now() - this.lastPointerItemTimestamp) < 2000)
+          ? this.lastPointerCellTime
+          : item.start;
+        const fechaInicio = moment(tiempoCelda).startOf('day');
+        const fechaFin = fechaInicio.clone().add(1, 'days');
         const fechaIniFormateada = fechaInicio.format("YYYY-MM-DD");
         const fechaFinFormateada = fechaFin.format("YYYY-MM-DD");
         this.mostrarFormularioNuevo(fechaIniFormateada, fechaFinFormateada, item.group);
@@ -830,6 +846,7 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
         return;
       }
 
+      this.lastPointerCellTime = props.time;
       const startOfDay = moment(props.time).startOf('day');
       const endOfDay = moment(startOfDay).clone().add(1, 'days');
 
