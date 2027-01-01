@@ -640,6 +640,23 @@ export class ReservaFormComponent {
     return 'Habitación';
   }
 
+  getHabitacionActualBadge(): string {
+    const hab = this.getHabitacionActual();
+    if (hab) {
+      if (this.isFullDay(hab) || this.isCamping(hab)) {
+        return (hab.descripcion || hab.nro_habitacion || '').trim();
+      }
+      const nro = String(hab.nro_habitacion || '').trim();
+      if (nro) return `Hab. ${nro}`;
+      return (hab.descripcion || '').trim();
+    }
+    const fallbackNro = String((this.reserva as any)?.nro_habitacion || '').trim();
+    if (fallbackNro) {
+      return `Hab. ${fallbackNro}`;
+    }
+    return '';
+  }
+
   getLabelHabitacionesMulti(): string {
     if (this.isCamping()) return `${this.tipoCamping?.descripcion || 'Camping'} (Selección Múltiple)`;
     if (this.isFullDay()) return `${this.tipoFullDay?.descripcion || 'Servicio / Área'} (Selección)`;

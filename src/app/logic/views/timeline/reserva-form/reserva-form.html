@@ -1,5 +1,15 @@
 <h1 mat-dialog-title cdkDrag cdkDragRootElement=".cdk-overlay-pane" cdkDragHandle class="text-bg-dark dialog-header">
-    RESERVA
+    <span class="dialog-header-title-wrap">
+        <span>RESERVA</span>
+        @if (reserva.id > 0) {
+        <span class="header-meta-sep">•</span>
+        <span class="header-meta-text">#{{ reserva.correlativo || reserva.id }}</span>
+        }
+        @if (getHabitacionActualBadge()) {
+        <span class="header-meta-sep">•</span>
+        <span class="header-meta-hab">{{ getHabitacionActualBadge() }}</span>
+        }
+    </span>
     <button type="button" mat-icon-button (click)="onClose()">
         <mat-icon style="color:white">close</mat-icon>
     </button>
@@ -121,11 +131,23 @@
                 </div>
                 } @else {
                 <div class="grupo-badge-info mb-3">
-                    <mat-icon>{{ (reserva.grupo_id || reserva.is_grupal || tipo_reserva === 'grupal') ? 'groups' :
-                        'person' }}</mat-icon>
-                    <span>Modalidad: <strong>{{ (reserva.grupo_id || reserva.is_grupal || tipo_reserva === 'grupal') ?
-                            ('Grupal: ' + (reserva.grupo_nombre || ('Grupo #' + reserva.grupo_id))) : 'Individual'
-                            }}</strong></span>
+                    <div class="d-flex align-items-center gap-2">
+                        <mat-icon>{{ (reserva.grupo_id || reserva.is_grupal || tipo_reserva === 'grupal') ? 'groups' :
+                            'person' }}</mat-icon>
+                        <span>Modalidad: <strong>{{ (reserva.grupo_id || reserva.is_grupal || tipo_reserva === 'grupal') ?
+                                ('Grupal: ' + (reserva.grupo_nombre || ('Grupo #' + reserva.grupo_id))) : 'Individual'
+                                }}</strong></span>
+                    </div>
+                    @if (getHabitacionActualBadge()) {
+                    <span class="grupo-hab-actual-pill">
+                        @if (reserva.id > 0) {
+                        <span>#{{ reserva.correlativo || reserva.id }}</span>
+                        <span class="grupo-hab-dot">•</span>
+                        }
+                        <mat-icon>meeting_room</mat-icon>
+                        <strong>{{ getHabitacionActualBadge() }}</strong>
+                    </span>
+                    }
                 </div>
                 }
 
