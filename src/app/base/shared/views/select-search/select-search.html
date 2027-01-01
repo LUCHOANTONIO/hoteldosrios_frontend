@@ -6,6 +6,7 @@
     }
   <mat-label>{{ label() }}</mat-label>
   <mat-select #miSelect
+              [showError]="showError()"
               [ngModel]="selectedValue()" 
               (selectionChange)="onSelect($event.value)" 
               (opened)="enfocar()"

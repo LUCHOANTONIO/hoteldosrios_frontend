@@ -61,6 +61,7 @@ export class SelectSearchComponent implements ControlValueAccessor, AfterViewIni
   searchFields = input<string[]>([]);
   appearance = input<'fill' | 'outline'>('outline');
   subscriptSizing = input<'fixed' | 'dynamic'>('dynamic');
+  showError = input(true, { transform: booleanAttribute });
   // Definimos el evento de salida
   selectionChange = output<{value:any,object:any}>();
   keyupEnter = output<void>();
