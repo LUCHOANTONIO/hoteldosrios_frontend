@@ -657,8 +657,9 @@ export class TimelineComponent implements AfterViewInit, OnDestroy {
           ? '<span class="material-icons" style="font-size: 13px; vertical-align: middle; margin: 0 3px; color: white;">chat</span>'
           : '';
 
-        const iconoBillete = item.saldo > 0
-          ? '<span class="material-icons" style="font-size: 13px; vertical-align: middle; margin: 0 3px; color: #FF5F1F;">payments</span>'
+        const saldoNum = Number(item.saldo) || 0;
+        const iconoBillete = saldoNum > 0.009
+          ? `<span class="material-icons" title="Saldo pendiente: Bs. ${saldoNum.toFixed(2)}" style="font-size: 13px; vertical-align: middle; margin: 0 3px; color: #FF5F1F;">payments</span>`
           : '';
 
         // Nombre del cliente
