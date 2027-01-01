@@ -1,6 +1,7 @@
 //MODELS
 import { MovimientoModel } from '../../../models/movimiento.model';
 import { ReservaModel } from '../../../models/reserva.model';
+import { HabitacionModel } from '../../../models/habitacion.model';
 
 //SERVICES
 import { AlertService } from '../../../../base/services/local/alert.service';
@@ -78,6 +79,7 @@ import { forkJoin } from 'rxjs';
 export class PagoFormComponent implements OnInit {
   @ViewChild(BotonGuardarDirective) botonGuardarDirectiva!: BotonGuardarDirective; 
   @Input() reserva!: ReservaModel; 
+  @Input() habitaciones: HabitacionModel[] = [];
   @Input() forma_pagos!: FormaPagoModel[];
   @Input() items!:any;
    
@@ -172,15 +174,87 @@ export class PagoFormComponent implements OnInit {
     return tipo.includes('CAMPING') || desc.includes('CAMPING');
   }
 
+  isReservaGrupal(): boolean {
+    const habIds = Array.isArray(this.reserva?.habitacion_ids) ? this.reserva.habitacion_ids : [];
+    return !!(this.reserva?.grupo_id || this.reserva?.is_grupal || habIds.length > 1);
+  }
+
+  private getHabitacionesGrupoOrdenadas(): HabitacionModel[] {
+    const habIds = Array.isArray(this.reserva?.habitacion_ids)
+      ? this.reserva.habitacion_ids.map(id => Number(id)).filter(id => id > 0)
+      : [];
+    if (habIds.length === 0 || !Array.isArray(this.habitaciones) || this.habitaciones.length === 0) {
+      return [];
+    }
+    const seleccionadas = this.habitaciones.filter(h => habIds.includes(Number(h.id)));
+    return [...seleccionadas].sort((a, b) => {
+      const nroA = parseInt(a.nro_habitacion || '', 10);
+      const nroB = parseInt(b.nro_habitacion || '', 10);
+      if (!isNaN(nroA) && !isNaN(nroB) && nroA !== nroB) {
+        return nroA - nroB;
+      }
+      return String(a.nro_habitacion || '').localeCompare(String(b.nro_habitacion || ''), undefined, { numeric: true });
+    });
+  }
+
+  private getDetalleBaseGrupal(): string | null {
+    if (!this.isReservaGrupal()) {
+      return null;
+    }
+    const habsGrupo = this.getHabitacionesGrupoOrdenadas();
+    if (habsGrupo.length === 0) {
+      return null;
+    }
+    if (this.isFullDayReserva() || this.isCampingReserva()) {
+      const descs = Array.from(
+        new Set(
+          habsGrupo
+            .map(h => String(h.descripcion || '').trim().toUpperCase())
+            .filter(Boolean)
+        )
+      );
+      if (descs.length > 0) {
+        return descs.join(', ');
+      }
+      return this.isFullDayReserva() ? 'FULL DAY' : 'CAMPING';
+    }
+    const nros = Array.from(
+      new Set(
+        habsGrupo
+          .map(h => String(h.nro_habitacion || h.descripcion || '').trim())
+          .filter(Boolean)
+      )
+    );
+    return nros.length > 0 ? `HABITACION ${nros.join(', ')}` : null;
+  }
+
   getDetalleItem(item: any): string {
     const raw = (item?.detalle || '').trim();
     const esItemBase = Number(item?.is_base) === 1 || /^HABITACI[OÓ]N\b/i.test(raw);
     if (esItemBase) {
+      if (this.isReservaGrupal()) {
+        if (raw && raw.includes(',')) {
+          return raw;
+        }
+        const detalleGrupal = this.getDetalleBaseGrupal();
+        if (detalleGrupal) {
+          return detalleGrupal;
+        }
+        if (raw) {
+          return raw;
+        }
+      }
       if (this.isFullDayReserva()) {
+        if (raw && !/^HABITACI[OÓ]N\b/i.test(raw)) {
+          return raw;
+        }
         const desc = ((this.reserva as any)?.descripcion || '').trim().toUpperCase();
         return desc || 'FULL DAY';
       }
       if (this.isCampingReserva()) {
+        if (raw && !/^HABITACI[OÓ]N\b/i.test(raw)) {
+          return raw;
+        }
         const desc = ((this.reserva as any)?.descripcion || '').trim().toUpperCase();
         return desc || 'CAMPING';
       }
@@ -201,18 +275,42 @@ export class PagoFormComponent implements OnInit {
     if (!balanceData || !Array.isArray(balanceData.detalles)) {
       return balanceData;
     }
+    const currentReservaId = Number(this.reserva?.id) || 0;
+    const detallesFiltrados = balanceData.detalles.filter((d: any) => {
+      if (Number(d?.is_base) === 1) {
+        return true;
+      }
+      if (currentReservaId > 0 && d?.reserva_id !== undefined && d?.reserva_id !== null) {
+        return Number(d.reserva_id) === currentReservaId;
+      }
+      return true;
+    });
+
+    const detallesNormalizados = detallesFiltrados.map((d: any) => ({
+      ...d,
+      monto: this.redondearMoneda(d.monto),
+      pagado: this.redondearMoneda(d.pagado),
+      saldo: this.redondearMoneda(d.saldo),
+      detalle: this.getDetalleItem(d)
+    }));
+
+    const huboFiltrado = detallesFiltrados.length !== balanceData.detalles.length;
+    const totalCalc = huboFiltrado
+      ? this.redondearMoneda(detallesNormalizados.reduce((acc: number, item: any) => acc + item.monto, 0))
+      : this.redondearMoneda(balanceData.total);
+    const pagoCalc = huboFiltrado
+      ? this.redondearMoneda(detallesNormalizados.reduce((acc: number, item: any) => acc + item.pagado, 0))
+      : this.redondearMoneda(balanceData.pago);
+    const saldoCalc = huboFiltrado
+      ? this.redondearMoneda(totalCalc - pagoCalc)
+      : this.redondearMoneda(balanceData.saldo);
+
     return {
       ...balanceData,
-      total: this.redondearMoneda(balanceData.total),
-      pago: this.redondearMoneda(balanceData.pago),
-      saldo: this.redondearMoneda(balanceData.saldo),
-      detalles: balanceData.detalles.map((d: any) => ({
-        ...d,
-        monto: this.redondearMoneda(d.monto),
-        pagado: this.redondearMoneda(d.pagado),
-        saldo: this.redondearMoneda(d.saldo),
-        detalle: this.getDetalleItem(d)
-      }))
+      total: totalCalc,
+      pago: pagoCalc,
+      saldo: saldoCalc,
+      detalles: detallesNormalizados
     };
   }
 
@@ -495,7 +593,8 @@ export class PagoFormComponent implements OnInit {
     });
     dialogRef.afterClosed().subscribe(result => {
       if(result){//eliminar
-        this.transaccionPagoService.eliminar(transaccion_pago_id,data).subscribe({
+        const payloadEliminar = { ...data, vista_reserva_id: this.reserva?.id } as any;
+        this.transaccionPagoService.eliminar(transaccion_pago_id, payloadEliminar).subscribe({
           next:(res)=>{
             if(res.correcto){             
                 const data = JSON.parse(res.dato);        
@@ -505,6 +604,7 @@ export class PagoFormComponent implements OnInit {
                 this.dataSourceMovimientos = new MatTableDataSource<MovimientoModel>(this.transaccion_pagos);
                 this.dataSourceMovimientos.paginator = this.paginator; 
                 this.transaccion_pago = new MovimientoModel();//Limpiar datos de transaccion pago
+                this.selectedTransacciones = [];
                 
                 const fechaIni = moment(this.reserva.fecha_ini).startOf('day').hour(14).minute(0).second(0);
                 const fechaFin = moment(this.reserva.fecha_fin).startOf('day').hour(11).minute(0).second(0);
@@ -513,6 +613,15 @@ export class PagoFormComponent implements OnInit {
                          
                 this.reserva.saldo=data.balance.saldo;                
                 this.items.update({id:this.reserva.id,cliente:this.reserva.cliente,start:this.reserva.fecha_ini,end:this.reserva.fecha_fin,group:this.reserva.habitacion_id,className:this.reserva.color,saldo:this.reserva.saldo});
+                const lista = data.list_grupo;
+                if (Array.isArray(lista)) {
+                  lista.forEach((item: any) => {
+                    this.items.update({
+                      id: item.id,
+                      saldo: item.saldo
+                    });
+                  });
+                }
                 this.comunicacionService.executeActionReserva.set(true); //Señal para indicar que hubo accion en reserva
                 this.comunicacionService.loadPagoSignal.set({
                   reserva_id: this.reserva.id,
